@@ -9,3 +9,7 @@ dist-electron/
 pwa/dist/pwa-site/
 *.log
 .DS_Store
+
+android/build/
+android/debug.keystore
+android/*.apk
