@@ -1,0 +1,20 @@
+{
+  "name": "织灵 MuseLoom",
+  "short_name": "织灵",
+  "description": "本地优先的灵感、设定、关系与编年写作台",
+  "lang": "zh-CN",
+  "id": "muse-loom",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#14161a",
+  "theme_color": "#14161a",
+  "categories": ["productivity", "writing"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

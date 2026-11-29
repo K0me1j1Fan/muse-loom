@@ -1,0 +1,42 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "MuseLoom",
+  "version": "0.3.0",
+  "identifier": "app.museloom.desktop",
+  "build": {
+    "beforeDevCommand": "node ../pwa/scripts/serve.mjs ../pwa 4173",
+    "devUrl": "http://127.0.0.1:4173",
+    "beforeBuildCommand": "",
+    "frontendDist": "../pwa"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "织灵 MuseLoom",
+        "width": 1100,
+        "height": 760,
+        "minWidth": 720,
+        "minHeight": 520,
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "createUpdaterArtifacts": true,
+    "icon": ["icons/32x32.png", "icons/128x128.png"]
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://REPLACE-ME.example/muse-loom/{{target}}/{{arch}}/{{current_version}}"
+      ],
+      "pubkey": "REPLACE_WITH_TAURI_UPDATER_PUBLIC_KEY"
+    }
+  }
+}
