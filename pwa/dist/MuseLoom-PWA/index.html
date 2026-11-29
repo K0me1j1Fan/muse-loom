@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#14161a" />
+    <meta name="description" content="织灵 MuseLoom — 本地优先的灵感、设定、关系与编年写作台" />
+    <title>织灵 MuseLoom</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icon.svg" />
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem('muse-loom/pwa/theme') || 'system';
+          var dark =
+            pref === 'dark' ||
+            (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        } catch (error) {
+          document.documentElement.dataset.theme = 'light';
+        }
+      })();
+    </script>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header id="appbar">
+        <div id="appbar-title">
+          <span id="brand">织灵</span>
+          <span id="version" class="badge">v0.3.1-pwa</span>
+        </div>
+        <div id="appbar-actions"></div>
+      </header>
+      <main id="view" aria-live="polite"></main>
+      <nav id="tabs" aria-label="主导航"></nav>
+      <div id="update-banner" hidden>
+        <span>有新版本可用</span>
+        <button id="update-apply" type="button">刷新</button>
+        <button id="update-dismiss" type="button">稍后</button>
+      </div>
+      <div id="toast" class="toast" role="status" hidden></div>
+    </div>
+    <script type="module" src="src/app.js"></script>
+  </body>
+</html>

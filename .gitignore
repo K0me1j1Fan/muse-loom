@@ -1,0 +1,11 @@
+node_modules/
+electron-build/
+dist-electron/
+.npm-cache/
+.electron-cache/
+.home/
+.x11/
+.debug/
+pwa/dist/pwa-site/
+*.log
+.DS_Store
