@@ -14,8 +14,8 @@
 
 Chrome 打开 → 菜单 **安装应用 / 添加到主屏幕** → 独立窗口、离线可用、自动更新。
 
-> 目前没有 APK（构建机缺 JDK / Android SDK）；PWA 安装是手机端的正式用法，
-> 不是浏览器书签。详见 `mobile/README.md`。
+> 也可以下载 **`MuseLoom-android-0.3.1.apk`**（debug 签名、内置离线应用、不自动更新）。
+> 需要自动更新时用 PWA。详见 `android/README.md`。
 
 ### Windows
 
@@ -64,6 +64,7 @@ pwa/          前端（无构建、ES modules、Service Worker）
 electron-app/ Electron 壳（app.html 由 pwa/dist 生成）
 desktop/      Tauri 2 壳骨架
 release/      签名更新清单工具
+android/      Android WebView APK 构建
 mobile/       手机端说明
 docs/         设计/多端文档
 ```
@@ -76,7 +77,7 @@ docs/         设计/多端文档
 
 ## 限制
 
-- Android 原生 APK 尚未构建；
+- APK 为 debug 签名、内置离线前端，不自动更新；
 - Windows 包未实机验证；
 - Electron 版靠替换文件夹更新，Tauri 壳的 updater 已接端点但未出包；
 - 大项目仍受 `localStorage` 容量限制。
