@@ -14,19 +14,29 @@
 
 Chrome 打开 → 菜单 **安装应用 / 添加到主屏幕** → 独立窗口、离线可用、自动更新。
 
-> 目前没有 APK（构建机缺 JDK / Android SDK）；PWA 安装是手机端的正式用法，
-> 不是浏览器书签。详见 `mobile/README.md`。
+> 也可以下载 **`MuseLoom-android-0.3.1.apk`**（debug 签名、内置离线应用、不自动更新）。
+> 需要自动更新时用 PWA。详见 `android/README.md`。
 
 ### Windows
 
-[Releases](https://github.com/K0me1j1Fan/muse-loom/releases) 下载 `MuseLoom-win32-x64.zip`，
-解压后双击 `MuseLoom.exe`。不需要 Node、不需要服务器。
+[Releases](https://github.com/K0me1j1Fan/muse-loom/releases) 下载：
 
-> Windows 包用官方 Electron 交叉打包，尚未在 Windows 实机验证；Linux 包已验证。
+- **安装包** `MuseLoom-Setup-0.3.1.exe`：按用户安装到 `%LOCALAPPDATA%\Programs\MuseLoom`，
+  自动创建桌面/开始菜单快捷方式与卸载项，不需要管理员权限；未签名，SmartScreen 选「仍要运行」。
+- **免安装** `MuseLoom-win32-x64.zip`：解压后双击 `MuseLoom.exe`。
+
+> Windows 产物为交叉编译，尚未在 Windows 实机验证；Linux 安装包已在 Xvfb 下实测。
 
 ### Linux
 
-Releases 下载 `MuseLoom-linux-x64.zip`，解压后运行 `./MuseLoom`。
+Releases 下载 **`MuseLoom-0.3.1-x86_64.AppImage`**：
+
+```bash
+chmod +x MuseLoom-0.3.1-x86_64.AppImage
+./MuseLoom-0.3.1-x86_64.AppImage
+```
+
+也可用免安装目录 `MuseLoom-linux-x64.zip`。AppImage 已在 Xvfb 下实测启动。
 
 ### 不想安装
 
@@ -64,6 +74,7 @@ pwa/          前端（无构建、ES modules、Service Worker）
 electron-app/ Electron 壳（app.html 由 pwa/dist 生成）
 desktop/      Tauri 2 壳骨架
 release/      签名更新清单工具
+android/      Android WebView APK 构建
 mobile/       手机端说明
 docs/         设计/多端文档
 ```
@@ -76,8 +87,8 @@ docs/         设计/多端文档
 
 ## 限制
 
-- Android 原生 APK 尚未构建；
-- Windows 包未实机验证；
+- APK 为 debug 签名、内置离线前端，不自动更新；
+- Windows 安装包/便携包未实机验证（交叉编译）；
 - Electron 版靠替换文件夹更新，Tauri 壳的 updater 已接端点但未出包；
 - 大项目仍受 `localStorage` 容量限制。
 
