@@ -1,0 +1,7 @@
+{
+  "string": [
+    { "name": "module_desc", "value": "织灵 MuseLoom 写作台" },
+    { "name": "EntryAbility_desc", "value": "本地优先的写作台" },
+    { "name": "EntryAbility_label", "value": "织灵" }
+  ]
+}

@@ -22,3 +22,9 @@ Android Chrome 打开 → 菜单「安装应用」或顶部 ⤓ 按钮 → 独�
 ## iOS
 
 不在本项目范围（用户明确排除）。
+
+
+## HarmonyOS（纯血鸿蒙）
+
+APK 在 HarmonyOS 7 上会闪退：兼容层没有 Android WebView。原生方案见 `../harmony/`：
+ArkTS + ArkWeb 工程，用 DevEco Studio 构建 `.hap`（需要华为开发者账号签名）。
