@@ -328,3 +328,99 @@ label.field span { display: block; font-size: 12px; color: var(--muted); margin-
 .time-range { width: 100%; margin: 10px 0 4px; accent-color: var(--brand); }
 .update-box { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--layer-2); }
 .update-box p { margin: 6px 0; }
+
+/* onboarding + account sheet */
+.onboarding {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--bg);
+  background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.onboarding-card {
+  width: min(430px, 100%);
+  padding: 26px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--layer);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18);
+}
+.onboarding-dots { display: flex; gap: 6px; margin-bottom: 16px; }
+.onboarding-dots .dot { width: 6px; height: 6px; border-radius: 3px; background: var(--border); transition: all 0.2s; }
+.onboarding-dots .dot.on { width: 20px; background: var(--brand); }
+.onboarding-card h2 { margin: 0 0 10px; font-size: 22px; }
+.onboarding-card p { margin: 8px 0; color: var(--muted); line-height: 1.7; }
+.onboarding-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 22px; }
+.onboarding-extra { margin-top: 10px; text-align: right; }
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.45);
+}
+.sheet {
+  width: min(460px, 100%);
+  max-height: 80vh;
+  overflow: auto;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--layer);
+}
+.sheet h2 { margin: 0; font-size: 18px; }
+.sheet input, .sheet .btn { width: 100%; margin-top: 8px; }
+
+/* writing context panel */
+.doc-context {
+  position: fixed;
+  top: 104px;
+  right: 18px;
+  bottom: 20px;
+  width: 300px;
+  z-index: 25;
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--layer);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.16);
+}
+.context-label { margin: 12px 0 6px; font-size: 12px; color: var(--muted); }
+.context-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.context-event {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.context-event:hover { background: var(--layer-2); }
+#view.has-context .editor-body { padding-right: 320px; }
+#view.has-context .editor-title { max-width: calc(100% - 320px); }
+@media (max-width: 900px) {
+  .doc-context {
+    top: auto;
+    left: 12px;
+    right: 12px;
+    bottom: 78px;
+    width: auto;
+    max-height: 48vh;
+  }
+  #view.has-context .editor-body { padding-right: 0; }
+  #view.has-context .editor-title { max-width: 100%; }
+}

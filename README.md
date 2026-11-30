@@ -14,14 +14,14 @@
 
 Chrome 打开 → 菜单 **安装应用 / 添加到主屏幕** → 独立窗口、离线可用、自动更新。
 
-> 也可以下载 **`MuseLoom-android-0.3.3.apk`**（debug 签名、内置离线应用、不自动更新）。
+> 也可以下载 **`MuseLoom-android-0.3.7.apk`**（debug 签名、内置离线应用、不自动更新）。
 > 需要自动更新时用 PWA。详见 `android/README.md`。
 
 ### Windows
 
 [Releases](https://github.com/K0me1j1Fan/muse-loom/releases) 下载：
 
-- **安装包** `MuseLoom-Setup-0.3.3.exe`：按用户安装到 `%LOCALAPPDATA%\Programs\MuseLoom`，
+- **安装包** `MuseLoom-Setup-0.3.7.exe`：按用户安装到 `%LOCALAPPDATA%\Programs\MuseLoom`，
   自动创建桌面/开始菜单快捷方式与卸载项，不需要管理员权限；未签名，SmartScreen 选「仍要运行」。
 - **免安装** `MuseLoom-win32-x64.zip`：解压后双击 `MuseLoom.exe`。
 
@@ -29,11 +29,11 @@ Chrome 打开 → 菜单 **安装应用 / 添加到主屏幕** → 独立窗口�
 
 ### Linux
 
-Releases 下载 **`MuseLoom-0.3.3-x86_64.AppImage`**：
+Releases 下载 **`MuseLoom-0.3.7-x86_64.AppImage`**：
 
 ```bash
-chmod +x MuseLoom-0.3.3-x86_64.AppImage
-./MuseLoom-0.3.3-x86_64.AppImage
+chmod +x MuseLoom-0.3.7-x86_64.AppImage
+./MuseLoom-0.3.7-x86_64.AppImage
 ```
 
 也可用免安装目录 `MuseLoom-linux-x64.zip`。AppImage 已在 Xvfb 下实测启动。

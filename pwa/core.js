@@ -123,6 +123,16 @@ export function formatWorldTime(text) {
   return parts.year + '-' + pad(parts.month) + '-' + pad(parts.day);
 }
 
+/** Entities whose name or alias appears in a piece of text. */
+export function entitiesInText(data, text) {
+  const haystack = String(text || '');
+  if (!haystack) return [];
+  return alive(data.entities).filter((entity) => {
+    const names = [entity.name].concat(entity.aliases || []).filter(Boolean);
+    return names.some((name) => haystack.indexOf(name) >= 0);
+  });
+}
+
 export function mentions(data, entity) {
   const names = [entity.name].concat(entity.aliases || []).filter(Boolean);
   let count = 0;
