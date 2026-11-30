@@ -26,7 +26,7 @@ export async function writeFiles(rootHandle, files) {
     }
     const handle = await directory.getFileHandle(parts[parts.length - 1], { create: true });
     const writable = await handle.createWritable();
-    await writable.write(String(file.content ?? ''));
+    await writable.write(String(file.content === undefined || file.content === null ? '' : file.content));
     await writable.close();
     written += 1;
   }

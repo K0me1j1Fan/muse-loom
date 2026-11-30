@@ -32,6 +32,9 @@ import {
   purgeDeleted,
   clearTrash,
   isLoose as isLooseEntity,
+  entityEvents,
+  entitiesInText,
+  shiftWorldTime,
 } from './core.js';
 import { createGraph, loadPositions, savePositions, loadView, saveView } from './graph.js';
 import { vaultSupported, pickVault, writeFiles, readVault } from './vault.js';
@@ -39,10 +42,11 @@ import { vaultSupported, pickVault, writeFiles, readVault } from './vault.js';
 const STORAGE_KEY = 'muse-loom/pwa/v1';
 let savedPositions = loadPositions(window.localStorage);
 let savedView = loadView(window.localStorage);
-const APP_VERSION = '0.3.1-pwa';
+const APP_VERSION = '0.3.7-pwa';
 let installPrompt = null;
 
 const THEME_KEY = 'muse-loom/pwa/theme';
+const ONBOARDING_KEY = 'muse-loom/onboarding/v1';
 const THEMES = ['system', 'light', 'dark'];
 const THEME_LABELS = { system: '跟随系统', light: '浅色', dark: '深色' };
 
@@ -65,6 +69,17 @@ function applyTheme() {
   document.documentElement.dataset.theme = theme;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', theme === 'dark' ? '#14161a' : '#f6f4ef');
+}
+
+function setTheme(pref) {
+  state.theme = pref;
+  try {
+    window.localStorage.setItem(THEME_KEY, pref);
+  } catch (error) {
+    // session only
+  }
+  applyTheme();
+  render();
 }
 
 function cycleTheme() {
@@ -117,7 +132,18 @@ const state = {
   graph: null,
   theme: loadThemePref(),
   installReady: false,
-  installHint: /Android/i.test(navigator.userAgent) && !window.matchMedia('(display-mode: standalone)').matches,
+  cursor: null,
+  updateInfo: null,
+  onboarding: (() => { try { return localStorage.getItem(ONBOARDING_KEY) !== '1'; } catch (error) { return true; } })(),
+  onboardStep: 0,
+  accountOpen: false,
+  settingsFrom: 'write',
+  contextOpen: false,
+  communityServer: (() => { try { return localStorage.getItem('muse-loom/community-server') || ''; } catch (error) { return ''; } })(),
+  installHint:
+    /Android/i.test(navigator.userAgent) &&
+    !/;\s*wv\)/i.test(navigator.userAgent) &&
+    !window.matchMedia('(display-mode: standalone)').matches,
 };
 
 /* ---------------- tiny DOM helpers ---------------- */
@@ -347,6 +373,45 @@ function createEvent(draft) {
   render();
 }
 
+function eventStart(event) {
+  if (!event) return '';
+  if (typeof event.at === 'string') return event.at;
+  return (event.at && event.at.start) || '';
+}
+
+function setEventStart(eventId, value) {
+  mutate((data) => {
+    const target = data.events.find((item) => item.id === eventId);
+    if (!target) return;
+    target.at = Object.assign({}, typeof target.at === 'object' ? target.at : {}, { start: value });
+  });
+  render();
+}
+
+function nudgeEvent(eventId, days) {
+  mutate((data) => {
+    const target = data.events.find((item) => item.id === eventId);
+    if (!target) return;
+    target.at = Object.assign({}, typeof target.at === 'object' ? target.at : {}, {
+      start: shiftWorldTime(eventStart(target), days),
+    });
+  });
+  toast(days > 0 ? '时间 +' + days + ' 天' : '时间 ' + days + ' 天');
+  render();
+}
+
+function openEntity(id) {
+  state.route = 'codex';
+  state.detail = { kind: 'entity', id };
+  render();
+}
+
+function openEvent(id) {
+  state.route = 'timeline';
+  state.detail = { kind: 'event', id };
+  render();
+}
+
 function createRelation(from, to, kind) {
   if (!from || !to || from === to) {
     toast('请选择两个不同的实体');
@@ -462,6 +527,290 @@ function renderTabs() {
       ),
     ),
   );
+}
+
+function saveOnboardingDone() {
+  try {
+    localStorage.setItem(ONBOARDING_KEY, '1');
+  } catch (error) {
+    // ignore
+  }
+}
+
+function finishOnboarding(action) {
+  saveOnboardingDone();
+  state.onboarding = false;
+  renderOnboarding();
+  if (action === 'doc') createDoc(null);
+  else if (action === 'entity') { state.route = 'codex'; state.detail = null; render(); }
+}
+
+function startOnboarding() {
+  state.onboarding = true;
+  state.onboardStep = 0;
+  renderOnboarding();
+}
+
+function renderOnboarding() {
+  let root = document.getElementById('onboarding-root');
+  if (!root) {
+    root = el('div', { id: 'onboarding-root' });
+    document.body.append(root);
+  }
+  if (!state.onboarding) {
+    root.replaceChildren();
+    return;
+  }
+  const steps = [
+    {
+      title: '欢迎来到织灵',
+      body: [
+        '把灵感、人物、地点、关系和编年放进同一个世界。',
+        '四件事：写作、设定、关系图、时间线。',
+      ],
+    },
+    {
+      title: '数据只在你手里',
+      body: [
+        '所有内容保存在本机，不上传、不注册也能用。',
+        '换设备时用「导出 JSON」或「库（文件夹）」迁移。',
+      ],
+    },
+    {
+      title: '从第一块拼图开始',
+      body: ['先建一篇文档，或者先建一个人物。之后随时能补。'],
+    },
+  ];
+  const step = steps[state.onboardStep];
+  const last = state.onboardStep === steps.length - 1;
+  root.replaceChildren(
+    el(
+      'div',
+      { class: 'onboarding' },
+      el(
+        'div',
+        { class: 'onboarding-card' },
+        el(
+          'div',
+          { class: 'onboarding-dots' },
+          ...steps.map((_, index) => el('span', { class: 'dot' + (index === state.onboardStep ? ' on' : '') })),
+        ),
+        el('h2', {}, step.title),
+        ...step.body.map((text) => el('p', {}, text)),
+        el(
+          'div',
+          { class: 'onboarding-actions' },
+          el('button', {
+            class: 'btn ghost',
+            type: 'button',
+            onclick: () => finishOnboarding(null),
+          }, '跳过'),
+          state.onboardStep > 0
+            ? el('button', {
+                class: 'btn',
+                type: 'button',
+                onclick: () => { state.onboardStep -= 1; renderOnboarding(); },
+              }, '上一步')
+            : null,
+          last
+            ? el('button', { class: 'btn primary', type: 'button', onclick: () => finishOnboarding('doc') }, '开始写作')
+            : el('button', {
+                class: 'btn primary',
+                type: 'button',
+                onclick: () => { state.onboardStep += 1; renderOnboarding(); },
+              }, '下一步'),
+        ),
+        last
+          ? el('div', { class: 'onboarding-extra' },
+              el('button', { class: 'btn', type: 'button', onclick: () => finishOnboarding('entity') }, '先建一个人物'),
+            )
+          : null,
+      ),
+    ),
+  );
+}
+
+function shareSummary() {
+  const data = state.data;
+  const name = (data.project && data.project.name) || '未命名世界';
+  const entities = alive(data.entities);
+  const characters = entities.filter((item) => item.type === 'character').map((item) => item.name);
+  return [
+    '# ' + name,
+    '',
+    '文档 ' + alive(data.docs).length + ' 篇 · 设定 ' + entities.length + ' 个 · 关系 ' + alive(data.relations).length + ' 条 · 事件 ' + alive(data.events).length + ' 个',
+    characters.length ? '人物：' + characters.slice(0, 12).join('、') : '',
+    '',
+    '来自织灵 MuseLoom（本地写作台）',
+  ].filter((line) => line !== '').join('\n');
+}
+
+async function copyShareSummary() {
+  const text = shareSummary();
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('分享文案已复制');
+    return;
+  } catch (error) {
+    // fall through to textarea copy
+  }
+  const area = el('textarea', { style: 'position:fixed;left:-9999px' });
+  area.value = text;
+  document.body.append(area);
+  area.select();
+  try {
+    document.execCommand('copy');
+    toast('分享文案已复制');
+  } catch (error) {
+    toast('复制失败，请手动导出 JSON');
+  }
+  area.remove();
+}
+
+function renderAccountSheet() {
+  let root = document.getElementById('account-root');
+  if (!root) {
+    root = el('div', { id: 'account-root' });
+    document.body.append(root);
+  }
+  if (!state.accountOpen) {
+    root.replaceChildren();
+    return;
+  }
+  root.replaceChildren(
+    el('div', { class: 'sheet-backdrop', onclick: () => { state.accountOpen = false; renderAccountSheet(); } },
+      el('div', { class: 'sheet', onclick: (event) => event.stopPropagation() },
+        el('div', { class: 'row' },
+          el('h2', { class: 'grow' }, '账户与社区'),
+          el('button', { class: 'btn ghost icon-btn', type: 'button', 'aria-label': '关闭', onclick: () => { state.accountOpen = false; renderAccountSheet(); } }, '×'),
+        ),
+        el('p', { class: 'meta' }, '登录 / 注册为后续社区版预留。当前是本地模式，不需要账号，数据不会上传。'),
+        el('input', { placeholder: '邮箱（预留）', disabled: '' }),
+        el('input', { placeholder: '密码（预留）', type: 'password', disabled: '' }),
+        el('button', { class: 'btn', type: 'button', disabled: '' }, '暂未开放'),
+        el('div', { class: 'meta', style: 'margin-top:10px' }, '社区只会发布你明确选择公开的「作品卡」；私人设定默认不上传。'),
+      ),
+    ),
+  );
+}
+
+function renderSettings() {
+  const themes = [
+    ['system', '跟随系统'],
+    ['light', '浅色'],
+    ['dark', '深色'],
+  ];
+  return [
+    backBar('设置', () => {
+      state.route = state.settingsFrom || 'write';
+      render();
+    }),
+    el(
+      'div',
+      { class: 'card' },
+      el('div', { class: 'section-title' }, el('span', {}, '外观')),
+      el(
+        'div',
+        { class: 'chips' },
+        ...themes.map(([key, label]) =>
+          el('button', {
+            class: 'chip',
+            type: 'button',
+            'aria-pressed': state.theme === key ? 'true' : 'false',
+            onclick: () => setTheme(key),
+          }, label),
+        ),
+      ),
+    ),
+    el(
+      'div',
+      { class: 'card', style: 'margin-top:12px' },
+      el('div', { class: 'section-title' }, el('span', {}, '账户与社区')),
+      el('p', { class: 'meta' }, '当前：本地模式（未登录）。社区为可选发布，不上传私人数据。'),
+      el('input', {
+        id: 'community-server',
+        placeholder: '你的私人服务器地址（预留）',
+        value: state.communityServer,
+        onchange: (input) => {
+          state.communityServer = input.target.value.trim();
+          try {
+            localStorage.setItem('muse-loom/community-server', state.communityServer);
+          } catch (error) {
+            // ignore
+          }
+          toast(state.communityServer ? '服务器地址已保存（后端未接入）' : '已清空服务器地址');
+        },
+      }),
+      el(
+        'div',
+        { class: 'row', style: 'margin-top:8px' },
+        el('button', { class: 'btn', type: 'button', onclick: () => { state.accountOpen = true; renderAccountSheet(); } }, '登录 / 注册（预留）'),
+        el('button', { class: 'btn', type: 'button', onclick: copyShareSummary }, '复制分享文案'),
+      ),
+      el('p', { class: 'meta', style: 'margin-top:8px' }, '账户与发布接口尚未接入；这里预留你的服务器地址。'),
+    ),
+    el(
+      'div',
+      { class: 'card', style: 'margin-top:12px' },
+      el('div', { class: 'section-title' }, el('span', {}, '版本与更新')),
+      el(
+        'div',
+        { class: 'row' },
+        el('span', { class: 'meta' }, '当前 v' + APP_VERSION),
+        el('span', { class: 'grow' }),
+        el('button', { class: 'btn', type: 'button', onclick: () => checkForUpdates(true) }, '检查更新'),
+      ),
+      state.updateInfo
+        ? el(
+            'div',
+            { class: 'update-box' },
+            el('b', {}, '发现新版本 v' + state.updateInfo.latest),
+            state.updateInfo.notes ? el('p', { class: 'meta' }, state.updateInfo.notes) : null,
+            el(
+              'div',
+              { class: 'row' },
+              el('button', { class: 'btn primary', type: 'button', onclick: openUpdate }, '下载更新'),
+              el('button', { class: 'btn', type: 'button', onclick: () => { state.updateInfo = null; render(); } }, '稍后'),
+            ),
+          )
+        : el('p', { class: 'meta' }, '更新不会清除本地数据；建议先导出 JSON 备份。'),
+    ),
+    el(
+      'div',
+      { class: 'card', style: 'margin-top:12px' },
+      el('div', { class: 'section-title' }, el('span', {}, '数据')),
+      el(
+        'div',
+        { class: 'row' },
+        el('button', { class: 'btn', type: 'button', onclick: () => {
+          const blob = new Blob([exportAsJson(state.data)], { type: 'application/json;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const anchor = el('a', { href: url, download: 'muse-loom-' + new Date().toISOString().slice(0, 10) + '.json' });
+          document.body.append(anchor);
+          anchor.click();
+          anchor.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          toast('已导出 JSON');
+        } }, '导出 JSON'),
+        el('button', { class: 'btn', type: 'button', onclick: exportVault }, '导出到文件夹'),
+        el('button', { class: 'btn', type: 'button', onclick: importVault }, '从文件夹导入'),
+      ),
+      el('p', { class: 'meta', style: 'margin-top:8px' }, '数据在当前浏览器 localStorage；导出/导入用于换设备或备份。'),
+    ),
+    el(
+      'div',
+      { class: 'card', style: 'margin-top:12px' },
+      el('div', { class: 'section-title' }, el('span', {}, '帮助与关于')),
+      el('button', { class: 'btn ghost', type: 'button', onclick: startOnboarding }, '重新查看使用引导'),
+      el('button', {
+        class: 'btn ghost',
+        type: 'button',
+        style: 'margin-top:6px',
+        onclick: () => window.open('https://github.com/K0me1j1Fan/muse-loom', '_blank'),
+      }, 'GitHub 项目主页'),
+      el('p', { class: 'meta', style: 'margin-top:8px' }, '本地优先、无遥测；社区只发布你明确选择公开的作品卡。'),
+    ),
+  ];
 }
 
 function renderTrash() {
@@ -672,6 +1021,79 @@ function renderWrite() {
   ];
 }
 
+function buildDocContext(doc) {
+  const mentioned = entitiesInText(state.data, doc.body || '');
+  const events = new Map();
+  for (const entity of mentioned) {
+    for (const event of entityEvents(state.data, entity.id)) events.set(event.id, event);
+  }
+  return {
+    mentioned,
+    events: Array.from(events.values()).sort((a, b) => eventTime(a) - eventTime(b)),
+  };
+}
+
+function renderDocContext(doc) {
+  const context = buildDocContext(doc);
+  return el(
+    'aside',
+    { class: 'doc-context', id: 'doc-context' },
+    el(
+      'div',
+      { class: 'row' },
+      el('b', {}, '上下文'),
+      el('span', { class: 'grow' }),
+      el('button', {
+        class: 'btn ghost icon-btn',
+        type: 'button',
+        'aria-label': '关闭上下文',
+        onclick: () => { state.contextOpen = false; render(); },
+      }, '×'),
+    ),
+    el('div', { class: 'context-label' }, '提及设定 ' + context.mentioned.length),
+    context.mentioned.length
+      ? el(
+          'div',
+          { class: 'context-chips' },
+          ...context.mentioned.map((entity) =>
+            el('button', {
+              class: 'chip',
+              type: 'button',
+              onclick: () => openEntity(entity.id),
+            }, (TYPES[entity.type] || TYPES.concept).label + ' · ' + entity.name),
+          ),
+        )
+      : el('p', { class: 'meta' }, '正文里提到设定名或别名时，会自动出现在这里。'),
+    el('div', { class: 'context-label', style: 'margin-top:12px' }, '相关时间线 ' + context.events.length),
+    context.events.length
+      ? el(
+          'div',
+          null,
+          ...context.events.slice(0, 12).map((event) =>
+            el(
+              'button',
+              {
+                class: 'context-event',
+                type: 'button',
+                onclick: () => openEvent(event.id),
+              },
+              el('span', { class: 'meta' }, formatWorldTime(eventStart(event))),
+              el('span', { class: 'grow' }, event.title),
+            ),
+          ),
+        )
+      : el('p', { class: 'meta' }, '给这些设定勾选事件后，时间线会出现在这里。'),
+  );
+}
+
+function refreshDocContext(doc) {
+  if (!state.contextOpen) return;
+  const current = document.getElementById('doc-context');
+  if (!current) return;
+  const latest = findDoc(doc.id);
+  if (latest) current.replaceWith(renderDocContext(latest));
+}
+
 function renderEditor(doc) {
   const chars = (doc.body || '').replace(/\s/g, '').length;
   const titleInput = el('input', {
@@ -704,6 +1126,10 @@ function renderEditor(doc) {
       });
       const stats = document.getElementById('doc-stats');
       if (stats) stats.textContent = event.target.value.replace(/\s/g, '').length + ' 字 · 已自动保存';
+      if (state.contextOpen) {
+        clearTimeout(renderEditor.contextTimer);
+        renderEditor.contextTimer = setTimeout(() => refreshDocContext(doc), 450);
+      }
     },
   });
   const preview = state.preview
@@ -759,6 +1185,18 @@ function renderEditor(doc) {
           class: 'btn',
           type: 'button',
           onclick: () => {
+            state.contextOpen = !state.contextOpen;
+            render();
+          },
+        },
+        '上下文',
+      ),
+      el(
+        'button',
+        {
+          class: 'btn',
+          type: 'button',
+          onclick: () => {
             const blob = new Blob(['# ' + doc.title + '\n\n' + (doc.body || '') + '\n'], {
               type: 'text/markdown;charset=utf-8',
             });
@@ -775,7 +1213,62 @@ function renderEditor(doc) {
       ),
       el('button', { class: 'btn danger', type: 'button', onclick: () => softDelete('doc', doc.id) }, '删除'),
     ),
+    state.contextOpen ? renderDocContext(doc) : null,
   ];
+}
+
+const UPDATE_INDEX = window.location.protocol === 'file:'
+  ? 'https://k0me1j1fan.github.io/muse-loom/version.json'
+  : './version.json';
+
+function compareVersions(a, b) {
+  const parse = (value) => String(value || '').replace(/^v/, '').split('-')[0].split('.').map((part) => Number(part) || 0);
+  const left = parse(a);
+  const right = parse(b);
+  for (let i = 0; i < Math.max(left.length, right.length); i += 1) {
+    const x = left[i] || 0;
+    const y = right[i] || 0;
+    if (x !== y) return x > y ? 1 : -1;
+  }
+  return 0;
+}
+
+function updateUrl(info) {
+  const ua = navigator.userAgent;
+  if (/Android/i.test(ua)) return info.android || info.page;
+  if (/Windows/i.test(ua)) return info.windows || info.page;
+  if (/Linux/i.test(ua)) return info.linux || info.page;
+  return info.page;
+}
+
+async function checkForUpdates(manual) {
+  try {
+    const response = await fetch(UPDATE_INDEX + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const info = await response.json();
+    if (!info || !info.version) throw new Error('清单缺少版本号');
+    if (compareVersions(info.version, APP_VERSION) > 0) {
+      state.updateInfo = {
+        latest: info.version,
+        notes: info.notes || '',
+        url: updateUrl(info),
+        page: info.page || '',
+      };
+      render();
+      if (manual) toast('发现新版本 v' + info.version);
+    } else if (manual) {
+      toast('已是最新版本 v' + APP_VERSION);
+    }
+  } catch (error) {
+    if (manual) toast('检查更新失败：' + (error && error.message ? error.message : '网络错误'));
+  }
+}
+
+function openUpdate() {
+  if (!state.updateInfo || !state.updateInfo.url) return;
+  const url = state.updateInfo.url;
+  const opened = window.open(url, '_blank');
+  if (!opened) window.location.href = url;
 }
 
 async function exportVault() {
@@ -915,19 +1408,6 @@ function renderCodex() {
           ),
         )
       : el('div', { class: 'empty' }, el('b', {}, '这里还没有设定'), el('p', {}, '人物、物品、地点、组织、概念都会出现在这里。'))),
-    el(
-      'div',
-      { class: 'card', style: 'margin-top:16px' },
-      el('div', { class: 'section-title' }, el('span', {}, '库（文件夹）')),
-      el('p', { class: 'meta', style: 'margin:0 0 10px' }, '导出为 Markdown + project.json；换设备时选回这个文件夹即可导入。'),
-      el(
-        'div',
-        { class: 'row' },
-        el('button', { class: 'btn', type: 'button', onclick: exportVault }, '导出到文件夹'),
-        el('button', { class: 'btn', type: 'button', onclick: importVault }, '从文件夹导入'),
-      ),
-      el('p', { class: 'meta', style: 'margin:10px 0 0' }, '数据当前在浏览器 localStorage；不支持目录 API 的浏览器请用顶部「导出 / 导入」。'),
-    ),
   ];
 }
 
@@ -940,6 +1420,7 @@ function renderEntity(entity) {
   };
   const profile = entity.profile || {};
   const fields = PROFILE_FIELDS[entity.type] || PROFILE_FIELDS.concept;
+  const timeline = entityEvents(state.data, entity.id);
 
   const patch = (recipe) =>
     mutate((data) => {
@@ -1079,6 +1560,49 @@ function renderEntity(entity) {
         }),
       ),
     ),
+    el(
+      'div',
+      { class: 'section-title' },
+      el('span', {}, '时间线'),
+      el('span', { class: 'meta' }, timeline.length + ' 个事件'),
+    ),
+    ...list(timeline.length
+      ? timeline.map((event) => {
+          const at = eventStart(event);
+          return el(
+            'div',
+            { class: 'card' },
+            el(
+              'div',
+              { class: 'row' },
+              el('span', { class: 'badge-type' }, formatWorldTime(at)),
+              el('button', {
+                class: 'btn ghost',
+                type: 'button',
+                style: 'text-align:left;flex:1',
+                onclick: () => openEvent(event.id),
+              }, event.title),
+              el('button', {
+                class: 'btn ghost icon-btn',
+                type: 'button',
+                'aria-label': '打开事件',
+                onclick: () => openEvent(event.id),
+              }, '›'),
+            ),
+            el(
+              'div',
+              { class: 'row', style: 'margin-top:6px' },
+              el('input', {
+                class: 'time-input',
+                value: at,
+                onchange: (input) => setEventStart(event.id, input.target.value),
+              }),
+              el('button', { class: 'btn', type: 'button', onclick: () => nudgeEvent(event.id, -1) }, '−1 天'),
+              el('button', { class: 'btn', type: 'button', onclick: () => nudgeEvent(event.id, 1) }, '+1 天'),
+            ),
+          );
+        })
+      : el('div', { class: 'meta' }, '还没有相关事件。在编年页新建事件并勾选这个实体。')),
     el('div', { class: 'section-title' }, el('span', {}, '关系')),
     ...list(relations.length
       ? relations.map((rel) => {
@@ -1325,17 +1849,55 @@ function renderTimeline() {
     if (event) return renderEvent(event);
   }
   const events = sortedEvents(state.data, 'tl_main');
+  if (events.length) {
+    state.cursor = Math.min(Math.max(0, state.cursor === null ? events.length - 1 : state.cursor), events.length - 1);
+  }
+  const cursor = events.length ? state.cursor : 0;
+  const cursorEvent = events[cursor];
   const titleInput = el('input', { id: 'new-event-title', placeholder: '事件标题' });
   const timeInput = el('input', { id: 'new-event-time', value: 'world:2841-01-01', placeholder: 'world:2841-01-01' });
 
   return [
     el('div', { class: 'section-title' }, el('span', {}, events.length + ' 个事件')),
+    events.length
+      ? el(
+          'div',
+          { class: 'card' },
+          el(
+            'div',
+            { class: 'row' },
+            el('span', {}, '时间点'),
+            el('span', { class: 'grow' }),
+            el('span', { class: 'meta' }, formatWorldTime(eventStart(cursorEvent))),
+          ),
+          el('input', {
+            class: 'time-range',
+            type: 'range',
+            min: '0',
+            max: String(events.length - 1),
+            value: String(cursor),
+            oninput: (input) => {
+              state.cursor = Number(input.target.value);
+              render();
+            },
+          }),
+          el(
+            'div',
+            { class: 'row' },
+            el('span', { class: 'meta' }, '截至此刻 ' + (cursor + 1) + ' / ' + events.length + ' 个事件'),
+            el('span', { class: 'grow' }),
+            el('button', { class: 'btn', type: 'button', onclick: () => nudgeEvent(cursorEvent.id, -1) }, '−1 天'),
+            el('button', { class: 'btn', type: 'button', onclick: () => nudgeEvent(cursorEvent.id, 1) }, '+1 天'),
+          ),
+        )
+      : null,
     ...list(events.length
-      ? events.map((event) =>
+      ? events.map((event, index) =>
           el(
             'div',
             {
               class: 'card tap',
+              style: index > cursor ? 'opacity:.55' : '',
               role: 'button',
               tabindex: '0',
               onclick: () => {
@@ -1400,22 +1962,26 @@ function renderEvent(event) {
     ),
     field(
       '世界时间',
-      el('input', {
-        id: 'event-time',
-        value: (event.at && event.at.start) || '',
-        oninput: (event2) =>
-          patch((target) => {
-            target.at = Object.assign({}, target.at, { start: event2.target.value });
-          }),
-      }),
+      el(
+        'div',
+        { class: 'row' },
+        el('input', {
+          id: 'event-time',
+          value: (event.at && event.at.start) || '',
+          oninput: (event2) =>
+            patch((target) => {
+              target.at = Object.assign({}, target.at, { start: event2.target.value });
+            }),
+        }),
+        el('button', { class: 'btn', type: 'button', onclick: () => nudgeEvent(event.id, -1) }, '−1 天'),
+        el('button', { class: 'btn', type: 'button', onclick: () => nudgeEvent(event.id, 1) }, '+1 天'),
+      ),
     ),
     el('div', { class: 'section-title' }, el('span', {}, '参与者')),
     ...alive(state.data.entities).map((entity) =>
       el(
-        'label',
-        { class: 'list-item', style: 'cursor:pointer' },
-        typeIcon(entity.type, 16),
-        el('span', { class: 'name' }, entity.name),
+        'div',
+        { class: 'list-item' },
         el('input', {
           type: 'checkbox',
           style: 'width:auto',
@@ -1428,6 +1994,13 @@ function renderEvent(event) {
               target.participants = list;
             }),
         }),
+        el('button', {
+          class: 'btn ghost',
+          type: 'button',
+          style: 'text-align:left;flex:1',
+          onclick: () => openEntity(entity.id),
+        }, entity.name),
+        el('span', { class: 'badge-type' }, (TYPES[entity.type] || TYPES.concept).label),
       ),
     ),
     el(
@@ -1454,6 +2027,7 @@ function render() {
 
   let content;
   if (state.route === 'trash') content = renderTrash();
+  else if (state.route === 'settings') content = renderSettings();
   else if (state.route === 'write') content = renderWrite();
   else if (state.route === 'codex') content = renderCodex();
   else if (state.route === 'rel') content = renderRelations();
@@ -1466,6 +2040,7 @@ function render() {
   );
   renderTabs();
   buildAppbar();
+  view.classList.toggle('has-context', Boolean(state.detail && state.detail.kind === 'doc' && state.contextOpen));
   if (state.route === 'rel' && state.relView === 'graph') {
     requestAnimationFrame(initGraph);
   }
@@ -1526,11 +2101,16 @@ function buildAppbar() {
       {
         class: 'btn ghost icon-btn',
         type: 'button',
-        title: '主题：' + THEME_LABELS[state.theme],
-        'aria-label': '主题：' + THEME_LABELS[state.theme],
-        onclick: cycleTheme,
+        title: '设置',
+        'aria-label': '设置',
+        onclick: () => {
+          if (state.route !== 'settings') state.settingsFrom = state.route;
+          state.route = 'settings';
+          state.detail = null;
+          render();
+        },
       },
-      state.theme === 'system' ? '◐' : state.theme === 'light' ? '☀' : '☾',
+      '⚙',
     ),
     el(
       'button',
@@ -1664,3 +2244,7 @@ if (typeof window.matchMedia === 'function') {
 buildAppbar();
 render();
 setupServiceWorker();
+renderOnboarding();
+setTimeout(() => {
+  if (navigator.onLine) checkForUpdates(false);
+}, 2000);
