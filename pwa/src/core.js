@@ -123,6 +123,16 @@ export function formatWorldTime(text) {
   return parts.year + '-' + pad(parts.month) + '-' + pad(parts.day);
 }
 
+/** Entities whose name or alias appears in a piece of text. */
+export function entitiesInText(data, text) {
+  const haystack = String(text || '');
+  if (!haystack) return [];
+  return alive(data.entities).filter((entity) => {
+    const names = [entity.name].concat(entity.aliases || []).filter(Boolean);
+    return names.some((name) => haystack.indexOf(name) >= 0);
+  });
+}
+
 export function mentions(data, entity) {
   const names = [entity.name].concat(entity.aliases || []).filter(Boolean);
   let count = 0;
@@ -315,6 +325,29 @@ export function trashItems(data) {
     }
   }
   return items.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+}
+
+/** Events that touch one entity: participant, effect target, or transfer endpoint. */
+export function entityEvents(data, entityId) {
+  return alive(data.events)
+    .filter((event) => {
+      if ((event.participants || []).indexOf(entityId) >= 0) return true;
+      return (event.effects || []).some(
+        (effect) => effect.entityId === entityId || effect.from === entityId || effect.to === entityId,
+      );
+    })
+    .sort((a, b) => eventTime(a) - eventTime(b));
+}
+
+/** Move a world:YYYY-MM-DD time by N days, keeping the same format. */
+export function shiftWorldTime(text, days) {
+  const parts = parseWorldTime(text);
+  if (!parts) return text;
+  const date = new Date(Date.UTC(parts.year, parts.month - 1, parts.day));
+  date.setUTCDate(date.getUTCDate() + Number(days || 0));
+  const pad = (value) => (value < 10 ? '0' + value : String(value));
+  const prefix = /^\s*world:/i.test(String(text || '')) ? 'world:' : '';
+  return prefix + date.getUTCFullYear() + '-' + pad(date.getUTCMonth() + 1) + '-' + pad(date.getUTCDate());
 }
 
 export function exportMarkdownFiles(data) {
