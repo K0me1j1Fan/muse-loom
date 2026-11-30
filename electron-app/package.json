@@ -1,7 +1,7 @@
 {
   "name": "muse-loom",
   "productName": "MuseLoom",
-  "version": "0.3.1",
+  "version": "0.3.3",
   "description": "织灵 MuseLoom 单机写作台",
   "main": "main.js",
   "author": "MuseLoom",

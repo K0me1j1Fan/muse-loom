@@ -1,10 +1,11 @@
 /* MuseLoom service worker: app-shell cache + explicit update handshake. */
-const CACHE = 'muse-loom-v5';
+const CACHE = 'muse-loom-v6';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './manifest.webmanifest',
+  './version.json',
   './icon.svg',
   './src/app.js',
   './src/core.js',
@@ -33,6 +34,12 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.endsWith('/version.json')) {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-store' }).catch(() => caches.match(event.request)),
+    );
+    return;
+  }
   event.respondWith(
     caches.match(event.request).then((hit) => {
       if (hit) return hit;

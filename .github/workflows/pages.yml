@@ -27,7 +27,7 @@ jobs:
       - name: Stage site
         run: |
           mkdir -p _site
-          cp pwa/index.html pwa/styles.css pwa/sw.js pwa/manifest.webmanifest pwa/icon.svg _site/
+          cp pwa/index.html pwa/styles.css pwa/sw.js pwa/manifest.webmanifest pwa/icon.svg pwa/version.json _site/
           cp -r pwa/src pwa/icons _site/
           cp pwa/dist/MuseLoom.html _site/MuseLoom.html
       - uses: actions/configure-pages@v5

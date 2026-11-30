@@ -21,6 +21,37 @@
         }
       })();
     </script>
+    <script>
+      /* Compatibility shim for older Android WebView / HarmonyOS legacy WebView. */
+      (function () {
+        function replaceChildren() {
+          while (this.firstChild) this.removeChild(this.firstChild);
+          for (var i = 0; i < arguments.length; i += 1) {
+            var node = arguments[i];
+            this.appendChild(node && node.nodeType ? node : document.createTextNode(String(node)));
+          }
+        }
+        if (!Element.prototype.replaceChildren) {
+          Element.prototype.replaceChildren = replaceChildren;
+          if (window.Document) Document.prototype.replaceChildren = replaceChildren;
+          if (window.DocumentFragment) DocumentFragment.prototype.replaceChildren = replaceChildren;
+        }
+        if (!Array.prototype.flat) {
+          Array.prototype.flat = function (depth) {
+            var level = depth === undefined ? 1 : Number(depth);
+            var out = [];
+            (function walk(list) {
+              for (var i = 0; i < list.length; i += 1) {
+                var value = list[i];
+                if (Array.isArray(value) && level > 0) walk(value);
+                else out.push(value);
+              }
+            })(this);
+            return out;
+          };
+        }
+      })();
+    </script>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -28,7 +59,7 @@
       <header id="appbar">
         <div id="appbar-title">
           <span id="brand">织灵</span>
-          <span id="version" class="badge">v0.3.1-pwa</span>
+          <span id="version" class="badge">v0.3.3-pwa</span>
         </div>
         <div id="appbar-actions"></div>
       </header>
