@@ -323,3 +323,8 @@ label.field span { display: block; font-size: 12px; color: var(--muted); margin-
   font-size: 12px;
   padding: 5px 9px;
 }
+
+.time-input { flex: 1; min-width: 0; }
+.time-range { width: 100%; margin: 10px 0 4px; accent-color: var(--brand); }
+.update-box { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--layer-2); }
+.update-box p { margin: 6px 0; }
