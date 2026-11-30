@@ -1,8 +1,8 @@
 {
-  "version": "0.3.3",
-  "notes": "实体时间线、时间点切片、兼容老 WebView、内置更新检查",
+  "version": "0.3.7",
+  "notes": "设置页整合、写作上下文侧栏、使用引导、账户预留、更新检查",
   "page": "https://k0me1j1fan.github.io/muse-loom/",
-  "android": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.3.3/MuseLoom-android-0.3.3.apk",
-  "windows": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.3.3/MuseLoom-Setup-0.3.3.exe",
-  "linux": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.3.3/MuseLoom-0.3.3-x86_64.AppImage"
+  "android": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.3.7/MuseLoom-android-0.3.7.apk",
+  "windows": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.3.7/MuseLoom-Setup-0.3.7.exe",
+  "linux": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.3.7/MuseLoom-0.3.7-x86_64.AppImage"
 }
