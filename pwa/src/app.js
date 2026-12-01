@@ -2,6 +2,9 @@ import {
   TYPES,
   TYPE_KEYS,
   RELATION_PRESETS,
+  relationKindsFor,
+  relationKindAllowed,
+  relationPairKey,
   PROFILE_FIELDS,
   uid,
   nowIso,
@@ -35,14 +38,16 @@ import {
   entityEvents,
   entitiesInText,
   shiftWorldTime,
+  timeKey,
 } from './core.js';
 import { createGraph, loadPositions, savePositions, loadView, saveView } from './graph.js';
+import { lobbyScene } from './lobby.js';
 import { vaultSupported, pickVault, writeFiles, readVault } from './vault.js';
 
 const STORAGE_KEY = 'muse-loom/pwa/v1';
 let savedPositions = loadPositions(window.localStorage);
 let savedView = loadView(window.localStorage);
-const APP_VERSION = '0.3.7-pwa';
+const APP_VERSION = '0.4.2-pwa';
 let installPrompt = null;
 
 const THEME_KEY = 'muse-loom/pwa/theme';
@@ -93,6 +98,8 @@ function cycleTheme() {
   render();
 }
 
+const ADD_RELATION_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 15l6-6"/><path d="M11 6l1-1a4 4 0 0 1 6 6l-1 1"/><path d="M13 18l-1 1a4 4 0 0 1-6-6l1-1"/><path d="M18 3v4M16 5h4"/></svg>';
+
 const KIND_LABEL = { doc: '文档', entity: '实体', event: '事件', relation: '关系', folder: '文件夹', snippet: '碎念', timeline: '世界线' };
 
 /* ---------------- storage ---------------- */
@@ -117,7 +124,14 @@ function saveData() {
 
 const state = {
   data: loadData(),
-  route: 'write',
+  route: 'lobby',
+  floor: 1,
+  lobbyStyle: (() => { try { return localStorage.getItem('muse-loom/lobby-style') || 'euro'; } catch (error) { return 'euro'; } })(),
+  lastRoute: null,
+  timelineEntity: null,
+  timelineQuery: '',
+  bookPage: 0,
+  bookDocId: null,
   detail: null,
   query: '',
   codexFilter: 'all',
@@ -140,6 +154,9 @@ const state = {
   settingsFrom: 'write',
   contextOpen: false,
   communityServer: (() => { try { return localStorage.getItem('muse-loom/community-server') || ''; } catch (error) { return ''; } })(),
+  cloudToken: (() => { try { return localStorage.getItem('muse-loom/cloud-token') || ''; } catch (error) { return ''; } })(),
+  account: null,
+  cloudResult: '',
   installHint:
     /Android/i.test(navigator.userAgent) &&
     !/;\s*wv\)/i.test(navigator.userAgent) &&
@@ -412,21 +429,55 @@ function openEvent(id) {
   render();
 }
 
+function addCustomRelationKind(fromType, toType, kind) {
+  const key = relationPairKey(fromType, toType);
+  mutate((data) => {
+    if (!data.relationKinds || typeof data.relationKinds !== 'object') data.relationKinds = {};
+    const list = Array.isArray(data.relationKinds[key]) ? data.relationKinds[key].slice() : [];
+    if (list.indexOf(kind) < 0) list.push(kind);
+    data.relationKinds[key] = list;
+  });
+}
+
+function promptCustomRelation(fromType, toType, onAdded) {
+  const label = (TYPES[fromType] || TYPES.concept).label + ' ↔ ' + (TYPES[toType] || TYPES.concept).label;
+  const value = window.prompt('自定义关系类型（' + label + '）');
+  if (!value || !value.trim()) return;
+  const kind = value.trim().slice(0, 20);
+  addCustomRelationKind(fromType, toType, kind);
+  toast('已添加自定义关系：' + kind);
+  if (onAdded) onAdded(kind);
+}
+
 function createRelation(from, to, kind) {
   if (!from || !to || from === to) {
     toast('请选择两个不同的实体');
     return;
   }
+  const fromEntity = findEntity(from);
+  const toEntity = findEntity(to);
+  if (!fromEntity || !toEntity) {
+    toast('实体不存在');
+    return;
+  }
+  const allowed = relationKindsFor(state.data, fromEntity.type, toEntity.type);
+  if (kind && !relationKindAllowed(state.data, fromEntity.type, toEntity.type, kind)) {
+    toast('“' + kind + '”不适用于 ' + (TYPES[fromEntity.type] || TYPES.concept).label + ' ↔ ' + (TYPES[toEntity.type] || TYPES.concept).label);
+    return;
+  }
+  const finalKind = kind || allowed[0] || '关联';
   mutate((data) => {
     const exists = data.relations.some(
-      (rel) => (rel.from === from && rel.to === to) || (rel.from === to && rel.to === from),
+      (rel) =>
+        rel.kind === finalKind &&
+        ((rel.from === from && rel.to === to) || (rel.from === to && rel.to === from)),
     );
     if (exists) return;
     data.relations.push({
       id: uid('rel'),
       from,
       to,
-      kind: kind || '认识',
+      kind: finalKind,
       direction: 'bidirectional',
       strength: 0.5,
       timelineId: null,
@@ -494,6 +545,7 @@ function findEvent(id) {
 function renderTabs() {
   const tabs = document.getElementById('tabs');
   const items = [
+    ['lobby', '大厅', '<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10.5V20h14v-9.5"/><path d="M9.5 20v-5h5v5"/>'],
     ['write', '写作', '<path d="M4 20h4l10-10a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13 6l3 3"/>'],
     ['codex', '设定', '<path d="M6 4h9l3 3v13H6z"/><path d="M15 4v3h3"/><path d="M9 12h6M9 16h4"/>'],
     [
@@ -667,6 +719,101 @@ async function copyShareSummary() {
   area.remove();
 }
 
+function cloudBase() {
+  return String(state.communityServer || '').replace(/\/+$/, '');
+}
+
+function cloudHeaders(extra) {
+  const headers = Object.assign({}, extra || {});
+  if (state.cloudToken) headers.authorization = 'Bearer ' + state.cloudToken;
+  return headers;
+}
+
+async function cloudFetch(path, options) {
+  const base = cloudBase();
+  if (!base) throw new Error('先填写服务器地址');
+  const response = await fetch(base + path, Object.assign({}, options, { headers: cloudHeaders(options && options.headers) }));
+  let data = {};
+  try {
+    data = await response.json();
+  } catch (error) {
+    // empty body
+  }
+  if (!response.ok) throw new Error(data.error || 'HTTP ' + response.status);
+  return data;
+}
+
+async function cloudAuth(mode) {
+  const email = (document.getElementById('account-email') || {}).value || '';
+  const password = (document.getElementById('account-password') || {}).value || '';
+  try {
+    const data = await cloudFetch('/api/auth/' + mode, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: email.trim(), password }),
+    });
+    state.cloudToken = data.token || '';
+    state.account = { email: data.email, name: data.name || data.email };
+    try { localStorage.setItem('muse-loom/cloud-token', state.cloudToken); } catch (error) {}
+    renderAccountSheet();
+    render();
+    toast(mode === 'register' ? '注册成功，已登录' : '已登录');
+  } catch (error) {
+    toast('登录失败：' + error.message);
+  }
+}
+
+async function cloudLogout() {
+  try { await cloudFetch('/api/auth/logout', { method: 'POST' }); } catch (error) {}
+  state.cloudToken = '';
+  state.account = null;
+  try { localStorage.removeItem('muse-loom/cloud-token'); } catch (error) {}
+  renderAccountSheet();
+  render();
+  toast('已退出云端账号');
+}
+
+async function cloudUploadSnapshot() {
+  if (!state.account) { state.accountOpen = true; renderAccountSheet(); toast('先登录云端账号'); return; }
+  try {
+    const name = (state.data.project && state.data.project.name) || '未命名世界';
+    const data = await cloudFetch('/api/works', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        title: name,
+        summary: alive(state.data.docs).length + ' 篇文档 · ' + alive(state.data.entities).length + ' 个设定',
+        snapshot: exportAsJson(state.data),
+        visibility: 'private',
+      }),
+    });
+    state.cloudResult = '已上传作品 ' + data.id;
+    toast('已上传到云端（私有）');
+    render();
+  } catch (error) {
+    toast('上传失败：' + error.message);
+  }
+}
+
+async function cloudUploadBackup() {
+  if (!state.account) { state.accountOpen = true; renderAccountSheet(); toast('先登录云端账号'); return; }
+  try {
+    const blob = new Blob([exportAsJson(state.data)], { type: 'application/json' });
+    const response = await fetch(cloudBase() + '/api/files', {
+      method: 'POST',
+      headers: cloudHeaders({ 'content-type': 'application/json', 'x-filename': encodeURIComponent('muse-loom-backup.json') }),
+      body: blob,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'HTTP ' + response.status);
+    state.cloudResult = '已上传备份文件 ' + data.id + '（' + Math.round(data.size / 1024) + ' KB）';
+    toast('备份文件已上传');
+    render();
+  } catch (error) {
+    toast('上传失败：' + error.message);
+  }
+}
+
 function renderAccountSheet() {
   let root = document.getElementById('account-root');
   if (!root) {
@@ -677,6 +824,26 @@ function renderAccountSheet() {
     root.replaceChildren();
     return;
   }
+  const connected = Boolean(state.communityServer);
+  const body = state.account
+    ? [
+        el('p', { class: 'meta' }, '已登录：' + state.account.email),
+        el('button', { class: 'btn', type: 'button', onclick: cloudLogout }, '退出登录'),
+      ]
+    : connected
+      ? [
+          el('p', { class: 'meta' }, '连接到：' + state.communityServer),
+          el('input', { id: 'account-email', placeholder: '邮箱', autocomplete: 'email' }),
+          el('input', { id: 'account-password', placeholder: '密码（至少 8 位）', type: 'password', autocomplete: 'current-password' }),
+          el('div', { class: 'row' },
+            el('button', { class: 'btn primary', type: 'button', onclick: () => cloudAuth('login') }, '登录'),
+            el('button', { class: 'btn', type: 'button', onclick: () => cloudAuth('register') }, '注册'),
+          ),
+          el('p', { class: 'meta' }, '密码只发送到你的服务器；客户端不保存明文。'),
+        ]
+      : [
+          el('p', { class: 'meta' }, '先在设置里填写你的服务器地址，登录/注册即可使用云端作品库。'),
+        ];
   root.replaceChildren(
     el('div', { class: 'sheet-backdrop', onclick: () => { state.accountOpen = false; renderAccountSheet(); } },
       el('div', { class: 'sheet', onclick: (event) => event.stopPropagation() },
@@ -684,104 +851,77 @@ function renderAccountSheet() {
           el('h2', { class: 'grow' }, '账户与社区'),
           el('button', { class: 'btn ghost icon-btn', type: 'button', 'aria-label': '关闭', onclick: () => { state.accountOpen = false; renderAccountSheet(); } }, '×'),
         ),
-        el('p', { class: 'meta' }, '登录 / 注册为后续社区版预留。当前是本地模式，不需要账号，数据不会上传。'),
-        el('input', { placeholder: '邮箱（预留）', disabled: '' }),
-        el('input', { placeholder: '密码（预留）', type: 'password', disabled: '' }),
-        el('button', { class: 'btn', type: 'button', disabled: '' }, '暂未开放'),
-        el('div', { class: 'meta', style: 'margin-top:10px' }, '社区只会发布你明确选择公开的「作品卡」；私人设定默认不上传。'),
+        ...body,
+        el('p', { class: 'meta', style: 'margin-top:10px' }, '云端只存你主动上传的作品快照/备份；本地数据不被改动。'),
       ),
     ),
   );
 }
 
 function renderSettings() {
-  const themes = [
-    ['system', '跟随系统'],
-    ['light', '浅色'],
-    ['dark', '深色'],
-  ];
+  const themes = [['system', '跟随系统'], ['light', '浅色'], ['dark', '深色']];
   return [
     backBar('设置', () => {
       state.route = state.settingsFrom || 'write';
       render();
     }),
-    el(
-      'div',
-      { class: 'card' },
+    el('div', { class: 'card' },
       el('div', { class: 'section-title' }, el('span', {}, '外观')),
-      el(
-        'div',
-        { class: 'chips' },
-        ...themes.map(([key, label]) =>
-          el('button', {
-            class: 'chip',
-            type: 'button',
-            'aria-pressed': state.theme === key ? 'true' : 'false',
-            onclick: () => setTheme(key),
-          }, label),
-        ),
+      el('div', { class: 'chips' },
+        ...themes.map(([key, label]) => el('button', {
+          class: 'chip',
+          type: 'button',
+          'aria-pressed': state.theme === key ? 'true' : 'false',
+          onclick: () => setTheme(key),
+        }, label)),
       ),
     ),
-    el(
-      'div',
-      { class: 'card', style: 'margin-top:12px' },
-      el('div', { class: 'section-title' }, el('span', {}, '账户与社区')),
-      el('p', { class: 'meta' }, '当前：本地模式（未登录）。社区为可选发布，不上传私人数据。'),
+    el('div', { class: 'card', style: 'margin-top:12px' },
+      el('div', { class: 'section-title' }, el('span', {}, '账户与云端')),
+      el('p', { class: 'meta' }, state.account ? '已登录：' + state.account.email : '当前：本地模式（未登录）。'),
       el('input', {
         id: 'community-server',
-        placeholder: '你的私人服务器地址（预留）',
+        placeholder: '你的私人服务器地址，例如 https://cloud.example.com',
         value: state.communityServer,
         onchange: (input) => {
-          state.communityServer = input.target.value.trim();
-          try {
-            localStorage.setItem('muse-loom/community-server', state.communityServer);
-          } catch (error) {
-            // ignore
-          }
-          toast(state.communityServer ? '服务器地址已保存（后端未接入）' : '已清空服务器地址');
+          state.communityServer = input.target.value.trim().replace(/\/+$/, '');
+          try { localStorage.setItem('muse-loom/community-server', state.communityServer); } catch (error) {}
+          toast(state.communityServer ? '服务器地址已保存' : '已清空服务器地址');
         },
       }),
-      el(
-        'div',
-        { class: 'row', style: 'margin-top:8px' },
-        el('button', { class: 'btn', type: 'button', onclick: () => { state.accountOpen = true; renderAccountSheet(); } }, '登录 / 注册（预留）'),
+      el('div', { class: 'row', style: 'margin-top:8px' },
+        el('button', { class: 'btn', type: 'button', onclick: () => { state.accountOpen = true; renderAccountSheet(); } }, state.account ? '账户' : '登录 / 注册'),
+        el('button', { class: 'btn', type: 'button', onclick: () => cloudFetch('/api/health').then((data) => toast('服务器可用：' + (data.service || 'ok'))).catch((error) => toast('连接失败：' + error.message)) }, '连接测试'),
         el('button', { class: 'btn', type: 'button', onclick: copyShareSummary }, '复制分享文案'),
       ),
-      el('p', { class: 'meta', style: 'margin-top:8px' }, '账户与发布接口尚未接入；这里预留你的服务器地址。'),
+      el('div', { class: 'row', style: 'margin-top:8px' },
+        el('button', { class: 'btn', type: 'button', onclick: cloudUploadSnapshot }, '上传世界快照'),
+        el('button', { class: 'btn', type: 'button', onclick: cloudUploadBackup }, '上传备份文件'),
+      ),
+      state.cloudResult ? el('p', { class: 'meta', style: 'margin-top:8px' }, state.cloudResult) : null,
+      el('p', { class: 'meta', style: 'margin-top:8px' }, '只上传你主动点选的快照/备份；本地数据不被改动。'),
     ),
-    el(
-      'div',
-      { class: 'card', style: 'margin-top:12px' },
+    el('div', { class: 'card', style: 'margin-top:12px' },
       el('div', { class: 'section-title' }, el('span', {}, '版本与更新')),
-      el(
-        'div',
-        { class: 'row' },
+      el('div', { class: 'row' },
         el('span', { class: 'meta' }, '当前 v' + APP_VERSION),
         el('span', { class: 'grow' }),
         el('button', { class: 'btn', type: 'button', onclick: () => checkForUpdates(true) }, '检查更新'),
       ),
       state.updateInfo
-        ? el(
-            'div',
-            { class: 'update-box' },
+        ? el('div', { class: 'update-box' },
             el('b', {}, '发现新版本 v' + state.updateInfo.latest),
             state.updateInfo.notes ? el('p', { class: 'meta' }, state.updateInfo.notes) : null,
-            el(
-              'div',
-              { class: 'row' },
+            el('div', { class: 'row' },
               el('button', { class: 'btn primary', type: 'button', onclick: openUpdate }, '下载更新'),
               el('button', { class: 'btn', type: 'button', onclick: () => { state.updateInfo = null; render(); } }, '稍后'),
             ),
           )
         : el('p', { class: 'meta' }, '更新不会清除本地数据；建议先导出 JSON 备份。'),
     ),
-    el(
-      'div',
-      { class: 'card', style: 'margin-top:12px' },
+    el('div', { class: 'card', style: 'margin-top:12px' },
       el('div', { class: 'section-title' }, el('span', {}, '数据')),
-      el(
-        'div',
-        { class: 'row' },
+      el('div', { class: 'row' },
         el('button', { class: 'btn', type: 'button', onclick: () => {
           const blob = new Blob([exportAsJson(state.data)], { type: 'application/json;charset=utf-8' });
           const url = URL.createObjectURL(blob);
@@ -797,18 +937,11 @@ function renderSettings() {
       ),
       el('p', { class: 'meta', style: 'margin-top:8px' }, '数据在当前浏览器 localStorage；导出/导入用于换设备或备份。'),
     ),
-    el(
-      'div',
-      { class: 'card', style: 'margin-top:12px' },
+    el('div', { class: 'card', style: 'margin-top:12px' },
       el('div', { class: 'section-title' }, el('span', {}, '帮助与关于')),
       el('button', { class: 'btn ghost', type: 'button', onclick: startOnboarding }, '重新查看使用引导'),
-      el('button', {
-        class: 'btn ghost',
-        type: 'button',
-        style: 'margin-top:6px',
-        onclick: () => window.open('https://github.com/K0me1j1Fan/muse-loom', '_blank'),
-      }, 'GitHub 项目主页'),
-      el('p', { class: 'meta', style: 'margin-top:8px' }, '本地优先、无遥测；社区只发布你明确选择公开的作品卡。'),
+      el('button', { class: 'btn ghost', type: 'button', style: 'margin-top:6px', onclick: () => window.open('https://github.com/K0me1j1Fan/muse-loom', '_blank') }, 'GitHub 项目主页'),
+      el('p', { class: 'meta', style: 'margin-top:8px' }, '本地优先、无遥测；云端只保存你主动上传的内容。'),
     ),
   ];
 }
@@ -862,6 +995,71 @@ function renderTrash() {
           state.confirmClear ? '再点一次确认清空' : '清空回收站',
         )
       : null,
+  ];
+}
+
+const ROOM_ICONS = {
+  write: '<path d="M4 20h4l10-10a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13 6l3 3"/>',
+  codex: '<path d="M6 4h9l3 3v13H6z"/><path d="M15 4v3h3"/><path d="M9 12h6M9 16h4"/>',
+  rel: '<circle cx="6" cy="6" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M8 7l3 9M16 7l-3 9M8 6h8"/>',
+  timeline: '<path d="M5 4v16"/><circle cx="5" cy="8" r="1.7"/><circle cx="5" cy="15" r="1.7"/><path d="M9 8h10M9 15h7"/>',
+  trash: '<path d="M5 7h14M9 7V5h6v2M8 7l1 13h6l1-13"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
+  star: '<path d="M12 3l2.7 5.5 6 .9-4.4 4.2 1 6-5.3-2.8-5.3 2.8 1-6L3.3 9.4l6-.9z"/>',
+};
+
+function roomNav(current) {
+  const rooms = [
+    ['写作间', 'write'],
+    ['设定档案馆', 'codex'],
+    ['关系会客厅', 'rel'],
+    ['编年长廊', 'timeline'],
+  ];
+  return el(
+    'div',
+    { class: 'room-nav' },
+    el('span', { class: 'meta' }, '其他房间'),
+    ...rooms
+      .filter(([, route]) => route !== current)
+      .map(([name, route]) =>
+        el('button', {
+          class: 'chip',
+          type: 'button',
+          onclick: () => { state.route = route; state.detail = null; render(); },
+        }, name),
+      ),
+  );
+}
+
+function openLobbyRoom(route, loose) {
+  if (loose) state.codexFilter = 'loose';
+  state.detail = null;
+  state.route = route;
+  render();
+}
+
+function renderLobby() {
+  const data = state.data;
+  const stats = {
+    docs: alive(data.docs).length,
+    entities: alive(data.entities).length,
+    relations: alive(data.relations).length,
+    events: alive(data.events).length,
+    loose: alive(data.entities).filter((entity) => isLoose(state.data, entity)).length,
+    trash: trashItems(data).length,
+  };
+  return [
+    el('div', { class: 'lobby-head' },
+      el('div', null,
+        el('h1', {}, (data.project && data.project.name) || '织灵'),
+        el('p', { class: 'meta' }, '点击房间进入；中央书桌上是正在写的书。'),
+      ),
+      el('div', { class: 'chips' },
+        el('button', { class: 'chip', type: 'button', 'aria-pressed': state.lobbyStyle === 'euro' ? 'true' : 'false', onclick: () => { state.lobbyStyle = 'euro'; try { localStorage.setItem('muse-loom/lobby-style', 'euro'); } catch (error) {} render(); } }, '欧式'),
+        el('button', { class: 'chip', type: 'button', 'aria-pressed': state.lobbyStyle === 'chinese' ? 'true' : 'false', onclick: () => { state.lobbyStyle = 'chinese'; try { localStorage.setItem('muse-loom/lobby-style', 'chinese'); } catch (error) {} render(); } }, '国风'),
+      ),
+    ),
+    el('div', { class: 'lobby-scene', html: lobbyScene({ style: state.lobbyStyle, stats }) }),
   ];
 }
 
@@ -1018,6 +1216,7 @@ function renderWrite() {
           ),
         )
       : el('div', { class: 'empty' }, el('b', {}, '还没有文档'), el('p', {}, '写下第一段。人物与地点可以稍后在「设定」里补。'))),
+    roomNav('write'),
   ];
 }
 
@@ -1094,6 +1293,26 @@ function refreshDocContext(doc) {
   if (latest) current.replaceWith(renderDocContext(latest));
 }
 
+function paginateBook(text, size = 720) {
+  const source = String(text || '');
+  if (!source.trim()) return [''];
+  const pages = [];
+  let current = '';
+  for (const paragraph of source.split(/\n{2,}/)) {
+    if (current && current.length + paragraph.length + 2 > size) {
+      pages.push(current);
+      current = '';
+    }
+    current += (current ? '\n\n' : '') + paragraph;
+    while (current.length > size * 1.4) {
+      pages.push(current.slice(0, size));
+      current = current.slice(size);
+    }
+  }
+  if (current) pages.push(current);
+  return pages.length ? pages : [''];
+}
+
 function renderEditor(doc) {
   const chars = (doc.body || '').replace(/\s/g, '').length;
   const titleInput = el('input', {
@@ -1132,9 +1351,51 @@ function renderEditor(doc) {
       }
     },
   });
+  const pages = paginateBook(doc.body || '');
+  if (state.bookDocId !== doc.id) {
+    state.bookDocId = doc.id;
+    state.bookPage = 0;
+  }
+  state.bookPage = Math.min(Math.max(0, state.bookPage), pages.length - 1);
+  const pageIndex = state.bookPage;
+  const pageText = pages[pageIndex] || '';
   const preview = state.preview
     ? el('div', { class: 'preview', html: renderMarkdown(doc.body) || '<p class="meta">还没有内容。</p>' })
     : bodyInput;
+  const book = el(
+    'div',
+    { class: 'book' },
+    el(
+      'div',
+      { class: 'book-page left' },
+      el('div', { class: 'book-page-body', html: renderMarkdown(pageText) || '<p class="meta">这一页还空着。</p>' }),
+    ),
+    el(
+      'div',
+      { class: 'book-page right' },
+      titleInput,
+      preview,
+    ),
+  );
+  const bookControls = el(
+    'div',
+    { class: 'book-controls' },
+    el('button', {
+      class: 'btn ghost icon-btn',
+      type: 'button',
+      'aria-label': '上一页',
+      disabled: pageIndex <= 0 ? '' : null,
+      onclick: () => { state.bookPage = Math.max(0, pageIndex - 1); render(); },
+    }, '‹'),
+    el('span', { class: 'meta' }, '第 ' + (pageIndex + 1) + ' / ' + pages.length + ' 页'),
+    el('button', {
+      class: 'btn ghost icon-btn',
+      type: 'button',
+      'aria-label': '下一页',
+      disabled: pageIndex >= pages.length - 1 ? '' : null,
+      onclick: () => { state.bookPage = Math.min(pages.length - 1, pageIndex + 1); render(); },
+    }, '›'),
+  );
 
   return [
     backBar('文档', () => {
@@ -1154,8 +1415,7 @@ function renderEditor(doc) {
         state.preview ? '编辑' : '预览',
       ),
     ]),
-    titleInput,
-    preview,
+    el('div', { class: 'book-wrap' }, book, bookControls),
     el(
       'div',
       { class: 'editor-bar' },
@@ -1408,6 +1668,7 @@ function renderCodex() {
           ),
         )
       : el('div', { class: 'empty' }, el('b', {}, '这里还没有设定'), el('p', {}, '人物、物品、地点、组织、概念都会出现在这里。'))),
+    roomNav('codex'),
   ];
 }
 
@@ -1428,43 +1689,66 @@ function renderEntity(entity) {
       if (target) recipe(target);
     });
 
+  const candidates = alive(state.data.entities).filter((item) => item.id !== entity.id);
+  const targetSelect = el(
+    'select',
+    {
+      id: 'rel-target',
+      onchange: () => syncKinds(),
+    },
+    ...candidates.map((item) => el('option', { value: item.id }, item.name)),
+  );
+  const kindSelect = el('select', { id: 'rel-kind' });
+
+  function syncKinds(selected) {
+    const target = findEntity(targetSelect.value);
+    if (!target) {
+      kindSelect.replaceChildren();
+      return;
+    }
+    const kinds = relationKindsFor(state.data, entity.type, target.type);
+    kindSelect.replaceChildren(...kinds.map((kind) => el('option', { value: kind }, kind)));
+    kindSelect.value = selected && kinds.indexOf(selected) >= 0 ? selected : kinds[0];
+  }
+  syncKinds();
+
   const relationForm = el(
     'div',
     { class: 'card' },
     el('div', { class: 'row' }, el('span', { class: 'grow' }, '添加关系'), el('span', { class: 'meta' }, String(relations.length) + ' 条')),
-    el(
-      'div',
-      { class: 'row', style: 'margin-top:8px' },
-      el(
-        'select',
-        { id: 'rel-target' },
-        ...alive(state.data.entities)
-          .filter((item) => item.id !== entity.id)
-          .map((item) => el('option', { value: item.id }, item.name)),
-      ),
-      el(
-        'select',
-        { id: 'rel-kind' },
-        ...RELATION_PRESETS.map((kind) => el('option', { value: kind }, kind)),
-      ),
-      el(
-        'button',
-        {
-          class: 'btn',
-          type: 'button',
-          onclick: () => {
-            const target = document.getElementById('rel-target');
-            const kind = document.getElementById('rel-kind');
-            if (!target || !target.value) {
-              toast('先创建另一个实体');
-              return;
-            }
-            createRelation(entity.id, target.value, kind.value);
-          },
-        },
-        '加',
-      ),
-    ),
+    candidates.length
+      ? el(
+          'div',
+          { class: 'row', style: 'margin-top:8px' },
+          targetSelect,
+          kindSelect,
+          el('button', {
+            class: 'btn icon-btn',
+            type: 'button',
+            title: '自定义关系类型',
+            'aria-label': '自定义关系类型',
+            onclick: () => {
+              const target = findEntity(targetSelect.value);
+              if (!target) return;
+              promptCustomRelation(entity.type, target.type, (kind) => syncKinds(kind));
+            },
+          }, '＋'),
+          el('button', {
+            class: 'btn icon-btn',
+            type: 'button',
+            title: '添加关系',
+            'aria-label': '添加关系',
+            html: ADD_RELATION_ICON,
+            onclick: () => {
+              if (!targetSelect.value) {
+                toast('先创建另一个实体');
+                return;
+              }
+              createRelation(entity.id, targetSelect.value, kindSelect.value);
+            },
+          }),
+        )
+      : el('div', { class: 'meta', style: 'margin-top:8px' }, '先创建另一个实体，才能建立关系。'),
   );
 
   return [
@@ -1770,20 +2054,74 @@ function renderRelations() {
 
   const fromSelect = el(
     'select',
-    { id: 'new-rel-from' },
+    {
+      id: 'new-rel-from',
+      onchange: () => syncKinds(),
+    },
     ...entities.map((entity) => el('option', { value: entity.id }, entity.name)),
   );
   const toSelect = el(
     'select',
-    { id: 'new-rel-to' },
+    {
+      id: 'new-rel-to',
+      onchange: () => syncKinds(),
+    },
     ...entities.map((entity, index) =>
       el('option', { value: entity.id, selected: index === 1 ? '' : null }, entity.name),
     ),
   );
-  const kindSelect = el(
-    'select',
-    { id: 'new-rel-kind' },
-    ...RELATION_PRESETS.map((kind) => el('option', { value: kind }, kind)),
+  const kindSelect = el('select', { id: 'new-rel-kind' });
+
+  function syncKinds(selected) {
+    const from = findEntity(fromSelect.value);
+    const to = findEntity(toSelect.value);
+    if (!from || !to) {
+      kindSelect.replaceChildren();
+      return;
+    }
+    const kinds = relationKindsFor(state.data, from.type, to.type);
+    kindSelect.replaceChildren(...kinds.map((kind) => el('option', { value: kind }, kind)));
+    kindSelect.value = selected && kinds.indexOf(selected) >= 0 ? selected : kinds[0];
+  }
+  syncKinds();
+
+  const addRelationForm = el(
+    'div',
+    { class: 'card' },
+    el('div', { class: 'section-title' }, el('span', {}, '新建关系')),
+    el(
+      'div',
+      { class: 'row' },
+      fromSelect,
+      toSelect,
+      kindSelect,
+      el('button', {
+        class: 'btn icon-btn',
+        type: 'button',
+        title: '自定义关系类型',
+        'aria-label': '自定义关系类型',
+        onclick: () => {
+          const from = findEntity(fromSelect.value);
+          const to = findEntity(toSelect.value);
+          if (!from || !to) return;
+          promptCustomRelation(from.type, to.type, (kind) => syncKinds(kind));
+        },
+      }, '＋'),
+    ),
+    el(
+      'div',
+      { class: 'row', style: 'margin-top:8px' },
+      el('span', { class: 'grow meta' }, '关系类型随两端实体类型变化'),
+      el(
+        'button',
+        {
+          class: 'btn primary',
+          type: 'button',
+          onclick: () => createRelation(fromSelect.value, toSelect.value, kindSelect.value),
+        },
+        '添加',
+      ),
+    ),
   );
 
   return [
@@ -1820,27 +2158,87 @@ function renderRelations() {
           ),
         )
       : el('div', { class: 'empty' }, el('b', {}, '还没有关系'), el('p', {}, '先建两个实体，再在这里连线。'))),
+    addRelationForm,
+    roomNav('rel'),
+  ];
+}
+
+function currentTimeline() {
+  return (state.data.timelines || []).find((timeline) => timeline.id === 'tl_main') || { id: 'tl_main', name: '主线', eras: [] };
+}
+
+function patchTimeline(recipe) {
+  mutate((data) => {
+    const timeline = (data.timelines || []).find((item) => item.id === 'tl_main');
+    if (timeline) recipe(timeline);
+  });
+}
+
+function eraFor(eras, timeText) {
+  const key = timeKey(timeText);
+  let found = null;
+  for (const era of (eras || []).slice().sort((a, b) => timeKey(a.start) - timeKey(b.start))) {
+    if (timeKey(era.start) <= key) found = era;
+  }
+  return found;
+}
+
+function relatedNamesOf(event, entityId) {
+  const ids = new Set();
+  for (const participant of event.participants || []) if (participant !== entityId) ids.add(participant);
+  for (const effect of event.effects || []) {
+    if (effect.entityId && effect.entityId !== entityId) ids.add(effect.entityId);
+    if (effect.from && effect.from !== entityId) ids.add(effect.from);
+    if (effect.to && effect.to !== entityId) ids.add(effect.to);
+  }
+  return Array.from(ids)
+    .map((id) => findEntity(id))
+    .filter(Boolean)
+    .map((entity) => entity.name);
+}
+
+function renderEntityTimeline(entity) {
+  const timeline = currentTimeline();
+  const events = entityEvents(state.data, entity.id).filter((event) => event.timelineId === 'tl_main');
+  const related = alive(state.data.relations)
+    .filter((rel) => rel.from === entity.id || rel.to === entity.id)
+    .map((rel) => findEntity(rel.from === entity.id ? rel.to : rel.from))
+    .filter(Boolean);
+  if (!events.length) {
+    return el('div', { class: 'empty' }, el('b', {}, '时间线还是空的'), el('p', {}, '在编年里给事件勾选「' + entity.name + '」，这里就会出现它随时间的变化。'));
+  }
+  return el(
+    'div',
+    { class: 'entity-timeline' },
     el(
       'div',
-      { class: 'card' },
-      el('div', { class: 'section-title' }, el('span', {}, '新建关系')),
-      el('div', { class: 'row' }, fromSelect, toSelect, kindSelect),
-      el(
-        'div',
-        { class: 'row', style: 'margin-top:8px' },
-        el('span', { class: 'grow meta' }, '关系只连接，不改变任何设定'),
-        el(
-          'button',
-          {
-            class: 'btn primary',
-            type: 'button',
-            onclick: () => createRelation(fromSelect.value, toSelect.value, kindSelect.value),
-          },
-          '添加',
-        ),
+      { class: 'et-related' },
+      el('span', { class: 'meta' }, '相关设定'),
+      ...related.slice(0, 10).map((item) =>
+        el('button', { class: 'chip', type: 'button', onclick: () => openEntity(item.id) }, (TYPES[item.type] || TYPES.concept).label + ' · ' + item.name),
       ),
     ),
-  ];
+    el('div', { class: 'et-axis' },
+      ...(timeline.eras || []).map((era) => el('span', { class: 'et-era' }, era.name + ' · ' + formatWorldTime(era.start))),
+    ),
+    ...events.map((event) => {
+      const at = eventStart(event);
+      const era = eraFor(timeline.eras, at);
+      const names = relatedNamesOf(event, entity.id);
+      return el(
+        'div',
+        { class: 'et-row' },
+        el('div', { class: 'et-time' }, formatWorldTime(at)),
+        el('span', { class: 'et-dot' }),
+        el(
+          'button',
+          { class: 'et-card', type: 'button', onclick: () => openEvent(event.id) },
+          el('div', { class: 'row' }, el('b', { class: 'grow' }, event.title), era ? el('span', { class: 'badge-type' }, era.name) : null),
+          names.length ? el('div', { class: 'et-links' }, ...names.map((name) => el('span', { class: 'et-link' }, name))) : el('span', { class: 'meta' }, '无其他关联'),
+        ),
+      );
+    }),
+  );
 }
 
 function renderTimeline() {
@@ -1857,7 +2255,75 @@ function renderTimeline() {
   const titleInput = el('input', { id: 'new-event-title', placeholder: '事件标题' });
   const timeInput = el('input', { id: 'new-event-time', value: 'world:2841-01-01', placeholder: 'world:2841-01-01' });
 
+  const timeline = currentTimeline();
+  const entities = alive(state.data.entities);
+  const query = (state.timelineQuery || '').trim().toLowerCase();
+  const matches = entities.filter((entity) => !query || entity.name.toLowerCase().indexOf(query) >= 0);
+  const selected = state.timelineEntity ? findEntity(state.timelineEntity) : null;
   return [
+    el(
+      'div',
+      { class: 'card' },
+      el('div', { class: 'section-title' }, el('span', {}, '时间线')),
+      el('div', { class: 'row' },
+        el('input', {
+          id: 'timeline-name',
+          value: timeline.name,
+          onchange: (input) => { patchTimeline((item) => { item.name = input.target.value.trim() || '主线'; }); toast('时间线已重命名'); },
+        }),
+        el('button', { class: 'btn', type: 'button', onclick: () => {
+          const nameInput = document.getElementById('timeline-era-name');
+          const startInput = document.getElementById('timeline-era-start');
+          const name = (nameInput && nameInput.value.trim()) || '';
+          const start = (startInput && startInput.value.trim()) || 'world:2841-01-01';
+          if (!name) { toast('先写纪元名称'); return; }
+          patchTimeline((item) => { item.eras = (item.eras || []).concat({ id: uid('era'), name, start }); });
+          toast('已添加纪元：' + name);
+          render();
+        } }, '＋ 纪元'),
+      ),
+      el('div', { class: 'row', style: 'margin-top:8px' },
+        el('input', { id: 'timeline-era-name', placeholder: '纪元名称，如 铜历' }),
+        el('input', { id: 'timeline-era-start', value: 'world:2841-01-01', placeholder: 'world:2841-01-01' }),
+      ),
+      timeline.eras && timeline.eras.length
+        ? el('div', { class: 'row', style: 'margin-top:8px;flex-wrap:wrap' },
+            ...timeline.eras.map((era) =>
+              el('span', { class: 'chip' },
+                era.name + ' · ' + formatWorldTime(era.start),
+                el('button', { class: 'chip-x', type: 'button', 'aria-label': '删除纪元', onclick: () => {
+                  patchTimeline((item) => { item.eras = (item.eras || []).filter((entry) => entry.id !== era.id); });
+                  render();
+                } }, '×'),
+              ),
+            ),
+          )
+        : el('p', { class: 'meta', style: 'margin-top:8px' }, '还没有纪元；添加后事件会按起始时间归入纪元。'),
+    ),
+    el(
+      'div',
+      { class: 'card', style: 'margin-top:12px' },
+      el('div', { class: 'section-title' }, el('span', {}, '实体时间线')),
+      el('input', {
+        class: 'search',
+        id: 'timeline-entity-search',
+        type: 'search',
+        placeholder: '检索实体，如 林砚',
+        value: state.timelineQuery || '',
+        oninput: (input) => { state.timelineQuery = input.target.value; render(); },
+      }),
+      el('div', { class: 'chips', style: 'margin-top:8px' },
+        ...matches.slice(0, 12).map((entity) =>
+          el('button', {
+            class: 'chip',
+            type: 'button',
+            'aria-pressed': state.timelineEntity === entity.id ? 'true' : 'false',
+            onclick: () => { state.timelineEntity = entity.id; render(); },
+          }, entity.name),
+        ),
+      ),
+      selected ? renderEntityTimeline(selected) : el('p', { class: 'meta', style: 'margin-top:8px' }, '选一个实体，查看它参与的事件与相关角色/物品。'),
+    ),
     el('div', { class: 'section-title' }, el('span', {}, events.length + ' 个事件')),
     events.length
       ? el(
@@ -1936,6 +2402,7 @@ function renderTimeline() {
         ),
       ),
     ),
+    roomNav('timeline'),
   ];
 }
 
@@ -2026,19 +2493,24 @@ function render() {
   const caret = active && typeof active.selectionStart === 'number' ? active.selectionStart : null;
 
   let content;
-  if (state.route === 'trash') content = renderTrash();
+  if (state.route === 'lobby') content = renderLobby();
+  else if (state.route === 'trash') content = renderTrash();
   else if (state.route === 'settings') content = renderSettings();
   else if (state.route === 'write') content = renderWrite();
   else if (state.route === 'codex') content = renderCodex();
   else if (state.route === 'rel') content = renderRelations();
   else content = renderTimeline();
 
-  view.replaceChildren(
-    ...content
-      .flat(4)
-      .filter((node) => node !== null && node !== undefined && node !== false && node !== ''),
-  );
-  renderTabs();
+  const nodes = content
+    .flat(4)
+    .filter((node) => node !== null && node !== undefined && node !== false && node !== '');
+  const routeChanged = state.lastRoute !== state.route;
+  state.lastRoute = state.route;
+  const mount = () => {
+    view.replaceChildren(...nodes);
+    view.classList.toggle('view-enter', routeChanged);
+  };
+  mount();
   buildAppbar();
   view.classList.toggle('has-context', Boolean(state.detail && state.detail.kind === 'doc' && state.contextOpen));
   if (state.route === 'rel' && state.relView === 'graph') {
@@ -2096,6 +2568,21 @@ function buildAppbar() {
   }
 
   buttons.push(
+    el(
+      'button',
+      {
+        class: 'btn ghost icon-btn',
+        type: 'button',
+        title: '大厅',
+        'aria-label': '大厅',
+        onclick: () => {
+          state.route = 'lobby';
+          state.detail = null;
+          render();
+        },
+        html: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10.5V20h14v-9.5"/><path d="M9.5 20v-5h5v5"/></svg>',
+      },
+    ),
     el(
       'button',
       {
@@ -2244,6 +2731,19 @@ if (typeof window.matchMedia === 'function') {
 buildAppbar();
 render();
 setupServiceWorker();
+const viewEl = document.getElementById('view');
+viewEl.addEventListener('click', (event) => {
+  const hit = event.target && event.target.closest ? event.target.closest('[data-room]') : null;
+  if (hit) openLobbyRoom(hit.getAttribute('data-room'), hit.getAttribute('data-loose') === '1');
+});
+viewEl.addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  const hit = event.target && event.target.closest ? event.target.closest('[data-room]') : null;
+  if (hit) {
+    event.preventDefault();
+    openLobbyRoom(hit.getAttribute('data-room'), hit.getAttribute('data-loose') === '1');
+  }
+});
 renderOnboarding();
 setTimeout(() => {
   if (navigator.onLine) checkForUpdates(false);

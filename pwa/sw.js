@@ -1,5 +1,5 @@
 /* MuseLoom service worker: app-shell cache + explicit update handshake. */
-const CACHE = 'muse-loom-v6';
+const CACHE = 'muse-loom-v7';
 const ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const ASSETS = [
   './src/app.js',
   './src/core.js',
   './src/graph.js',
+  './src/lobby.js',
   './src/vault.js',
   './icons/icon-192.png',
   './icons/icon-512.png',

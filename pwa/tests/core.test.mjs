@@ -27,6 +27,12 @@ import {
   trashItems,
   foldersOf,
   relationsOf,
+  entityEvents,
+  entitiesInText,
+  relationKindsFor,
+  relationPairKey,
+  relationKindAllowed,
+  shiftWorldTime,
 } from '../src/core.js';
 
 function sample() {
@@ -245,4 +251,50 @@ test('soft-deleted relation is hidden by relationsOf', () => {
   const data = sample();
   data.relations[0].deletedAt = '2026-11-01T00:00:00.000Z';
   assert.equal(relationsOf(data, 'ent_a').length, 0);
+});
+
+test('entityEvents links participants and effect endpoints, sorted by time', () => {
+  const data = sample();
+  data.events.push(
+    { id: 'evt_late', title: '晚', at: { start: 'world:2841-05-01' }, participants: ['ent_a'], effects: [] },
+    { id: 'evt_early', title: '早', at: { start: 'world:2841-01-02' }, participants: [], effects: [{ entityId: 'ent_a', op: 'set', path: 'x', value: 1 }] },
+    { id: 'evt_other', title: '无关', at: { start: 'world:2841-02-01' }, participants: ['ent_b'], effects: [] },
+  );
+  const linked = entityEvents(data, 'ent_a').filter((event) => ['evt_early', 'evt_late'].includes(event.id));
+  assert.deepEqual(linked.map((event) => event.id), ['evt_early', 'evt_late']);
+  assert.equal(entityEvents(data, 'ent_b').length >= 1, true);
+});
+
+test('shiftWorldTime keeps the world: prefix and crosses months', () => {
+  assert.equal(shiftWorldTime('world:2841-01-31', 1), 'world:2841-02-01');
+  assert.equal(shiftWorldTime('2841-12-31', 1), '2842-01-01');
+  assert.equal(shiftWorldTime('world:2841-03-12', -1), 'world:2841-03-11');
+  assert.equal(shiftWorldTime('bad', 1), 'bad');
+});
+
+test('entitiesInText finds names and aliases', () => {
+  const data = sample();
+  data.entities[0].aliases = ['小砚'];
+  const found = entitiesInText(data, '小砚走进青瓦巷。');
+  assert.equal(found.length >= 2, true);
+  assert.equal(found.some((entity) => entity.id === 'ent_a'), true);
+  assert.equal(entitiesInText(data, '').length, 0);
+});
+
+test('relation kinds are scoped by entity type pair and support custom kinds', () => {
+  const data = sample();
+  assert.equal(relationPairKey('item', 'character'), 'character:item');
+  const characterItem = relationKindsFor(data, 'character', 'item');
+  assert.ok(characterItem.includes('持有'));
+  assert.equal(characterItem.includes('师徒'), false);
+  assert.equal(relationKindAllowed(data, 'character', 'character', '师徒'), true);
+  assert.equal(relationKindAllowed(data, 'character', 'item', '师徒'), false);
+  data.relationKinds['character:item'] = ['契约'];
+  assert.ok(relationKindsFor(data, 'item', 'character').includes('契约'));
+});
+
+test('migrate adds relationKinds without touching existing relations', () => {
+  const migrated = migrate({ entities: [], docs: [], relations: [{ id: 'r1', from: 'a', to: 'b', kind: '旧关系' }] });
+  assert.deepEqual(migrated.relationKinds, {});
+  assert.equal(migrated.relations[0].kind, '旧关系');
 });

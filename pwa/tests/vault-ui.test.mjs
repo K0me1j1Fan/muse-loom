@@ -1,5 +1,6 @@
 import { launchBrowser } from './pw.mjs';
 import { spawn } from 'node:child_process';
+import { openRoom } from './nav.mjs';
 
 const ROOT = new URL('../', import.meta.url).pathname;
 const PORT = 4176;
@@ -52,18 +53,20 @@ await context.addInitScript(() => {
 });
 
 const page = await context.newPage();
+await context.addInitScript(() => localStorage.setItem('muse-loom/onboarding/v1', '1'));
 const errors = [];
 page.on('pageerror', (error) => errors.push(String(error)));
 
 try {
   await page.goto('http://127.0.0.1:' + PORT + '/', { waitUntil: 'networkidle' });
 
+  await openRoom(page, '中央书厅');
   await page.getByRole('button', { name: /新文档/ }).click();
   await page.locator('#doc-title').fill('库测试');
   await page.locator('#doc-body').fill('写进文件夹的一段。');
   await page.getByRole('button', { name: '返回' }).click();
 
-  await page.getByRole('button', { name: '设定' }).click();
+  await page.getByRole('button', { name: '设置' }).click();
   await page.getByRole('button', { name: '导出到文件夹' }).click();
   await page.waitForTimeout(400);
 
@@ -90,6 +93,7 @@ try {
   await page.evaluate((data) => {
     window.__VAULT_FS__['project.json'] = JSON.stringify(data);
   }, payload);
+  await page.getByRole('button', { name: '设置' }).click();
   await page.getByRole('button', { name: '从文件夹导入' }).click();
   await page.waitForTimeout(400);
   assert((await page.locator('.card h3').first().textContent()) === '导入的文档', 'vault imported');

@@ -13,19 +13,45 @@ export const TYPES = {
 
 export const TYPE_KEYS = Object.keys(TYPES);
 
-export const RELATION_PRESETS = [
-  '认识',
-  '亲属',
-  '师徒',
-  '盟友',
-  '敌对',
-  '上下级',
-  '合作',
-  '持有',
-  '居住于',
-  '隶属',
-  '因果',
-];
+/**
+ * Relation kinds are scoped by the pair of entity types (order-independent).
+ * Overlap between pairs is intentional; no two pairs share the same full set.
+ */
+export const RELATION_MATRIX = {
+  'character:character': ['亲属', '师徒', '朋友', '敌对', '恋人', '同事', '主仆'],
+  'character:item': ['持有', '使用', '打造', '遗失', '觊觎'],
+  'character:place': ['居住于', '出生地', '常去', '守护', '毁坏'],
+  'character:organization': ['成员', '领袖', '叛徒', '雇佣'],
+  'character:concept': ['信仰', '践行', '象征'],
+  'concept:concept': ['相关', '因果', '对立'],
+  'concept:item': ['象征', '源于'],
+  'concept:organization': ['信奉', '代表'],
+  'concept:place': ['传说', '象征'],
+  'item:item': ['组合', '同源', '冲突', '仿制'],
+  'item:organization': ['收藏', '制造', '交易'],
+  'item:place': ['存放于', '发现于', '产地'],
+  'organization:organization': ['同盟', '敌对', '隶属', '竞争'],
+  'organization:place': ['驻地', '管辖'],
+  'place:place': ['相邻', '包含', '通往'],
+};
+
+/** Legacy flat list kept for imports/older shells. */
+export const RELATION_PRESETS = Array.from(new Set(Object.values(RELATION_MATRIX).flat()));
+
+export function relationPairKey(typeA, typeB) {
+  return [typeA || 'concept', typeB || 'concept'].sort().join(':');
+}
+
+export function relationKindsFor(data, typeA, typeB) {
+  const key = relationPairKey(typeA, typeB);
+  const defaults = RELATION_MATRIX[key] || ['关联'];
+  const custom = data && data.relationKinds && Array.isArray(data.relationKinds[key]) ? data.relationKinds[key] : [];
+  return Array.from(new Set(defaults.concat(custom)));
+}
+
+export function relationKindAllowed(data, typeA, typeB, kind) {
+  return relationKindsFor(data, typeA, typeB).includes(kind);
+}
 
 export const PROFILE_FIELDS = {
   character: [
@@ -75,11 +101,12 @@ export function emptyData() {
   return {
     schemaVersion: 1,
     project: { name: '未命名世界' },
-    timelines: [{ id: 'tl_main', name: '主线', isMain: true }],
+    timelines: [{ id: 'tl_main', name: '主线', isMain: true, eras: [] }],
     folders: [],
     docs: [],
     entities: [],
     relations: [],
+    relationKinds: {},
     events: [],
     snippets: [],
   };
@@ -413,9 +440,11 @@ export function migrate(raw) {
   const data = Object.assign(base, raw);
   data.project = Object.assign(base.project, raw.project || {});
   data.timelines = Array.isArray(raw.timelines) && raw.timelines.length ? raw.timelines : base.timelines;
+  data.timelines = data.timelines.map((timeline) => Object.assign({ eras: [] }, timeline, { eras: Array.isArray(timeline.eras) ? timeline.eras : [] }));
   for (const key of ['folders', 'docs', 'entities', 'relations', 'events', 'snippets']) {
     if (!Array.isArray(data[key])) data[key] = [];
   }
+  if (!data.relationKinds || typeof data.relationKinds !== 'object' || Array.isArray(data.relationKinds)) data.relationKinds = {};
   data.schemaVersion = Number(data.schemaVersion) || 1;
   return data;
 }
