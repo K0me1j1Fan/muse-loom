@@ -18,6 +18,7 @@ try {
     serviceWorkers: 'allow',
   });
   const page = await context.newPage();
+  await context.addInitScript(() => localStorage.setItem('muse-loom/onboarding/v1', '1'));
   await page.goto('http://127.0.0.1:' + PORT + '/', { waitUntil: 'networkidle' });
   await page.waitForTimeout(2000);
 

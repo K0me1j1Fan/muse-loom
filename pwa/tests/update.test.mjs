@@ -26,6 +26,7 @@ try {
   const browser = await launchBrowser();
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
+  await context.addInitScript(() => localStorage.setItem('muse-loom/onboarding/v1', '1'));
   const errors = [];
   page.on('pageerror', (error) => errors.push(String(error)));
 

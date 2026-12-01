@@ -1,8 +1,8 @@
 {
-  "version": "0.3.7",
-  "notes": "设置页整合、写作上下文侧栏、使用引导、账户预留、更新检查",
+  "version": "0.4.2",
+  "notes": "插画式双层大厅、欧式/国风切换、书本写作、时间线纪元与实体图、自定义关系类型",
   "page": "https://k0me1j1fan.github.io/muse-loom/",
-  "android": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.3.7/MuseLoom-android-0.3.7.apk",
-  "windows": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.3.7/MuseLoom-Setup-0.3.7.exe",
-  "linux": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.3.7/MuseLoom-0.3.7-x86_64.AppImage"
+  "android": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.2/MuseLoom-android-0.4.2.apk",
+  "windows": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.2/MuseLoom-Setup-0.4.2.exe",
+  "linux": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.2/MuseLoom-0.4.2-x86_64.AppImage"
 }
