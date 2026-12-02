@@ -53,7 +53,7 @@ Android 更新能否保留数据取决于 **包名 + 签名**：
 0.4.3 已把密钥固定到：
 
 ```
-android/keystore/debug.keystore
+app/android/keystore/debug.keystore
 ```
 
 未来构建复用该密钥，0.4.3 → 后续版本可正常覆盖升级。该文件必须备份，且不要公开。

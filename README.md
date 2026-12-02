@@ -1,7 +1,7 @@
 # MuseLoom / 织灵 — 交接包
 
 整理时间：2026-12-02  
-当前版本：**0.4.3（本次上传）**  
+当前版本：**0.4.3（本地，尚未发布到 GitHub）**  
 最新已发布版本：**0.4.2**
 
 ## 先看这里
@@ -15,15 +15,15 @@
 ## 目录
 
 ```
-pwa/          三端共用的核心应用：HTML + CSS + 原生 JS，含测试
-android/      无 Gradle 的 WebView APK 工程（签名密钥不入库）
-electron-app/ Linux / Windows 桌面壳
-docs/         交接与架构文档
-tools/        GitHub API 上传脚本与说明
-.github/      Pages 与 Electron 构建工作流
+app/            应用源码（不含 node_modules / SDK / 构建缓存）
+  pwa/          三端共用的核心应用：HTML + CSS + 原生 JS，含测试
+  android/      无 Gradle 的 WebView APK 工程 + 固定签名密钥
+  electron/     Linux / Windows 桌面壳
+docs/           交接与架构文档
+releases/0.4.3/ 当前全平台构建产物 + 校验和
+archive/        旧版本索引（实际旧包在 GitHub Releases）
+tools/          GitHub API 上传脚本与说明
 ```
-
-发布资产（APK / Setup / AppImage / deb）只放 GitHub Releases，不提交进仓库。
 
 ## 快速运行（Linux）
 
@@ -36,7 +36,7 @@ muse-loom
 源码开发：
 
 ```bash
-cd pwa
+cd app/pwa
 node scripts/serve.mjs . 4173
 # 浏览器打开 http://127.0.0.1:4173/
 ```
@@ -44,13 +44,12 @@ node scripts/serve.mjs . 4173
 测试：
 
 ```bash
-cd pwa
+cd app/pwa
 npm test
 ```
 
 ## 重要提醒
 
 - **0.4.3 的 APK 签名与 0.4.2 不同**，不能覆盖安装升级；详见 `docs/DATA_AND_UPGRADE.md`；
-- **不要重新生成 `android/keystore/debug.keystore`**，否则未来所有 Android 更新都会断签名；
-- 0.4.3 的 `version.json` 已指向尚不存在的 v0.4.3 Release，发布前不要部署到 Pages；
+- **不要重新生成 `app/android/keystore/debug.keystore`**，否则未来所有 Android 更新都会断签名；
 - GitHub 上最新 Release 仍是 v0.4.2，0.4.3 源码与产物在本地。
