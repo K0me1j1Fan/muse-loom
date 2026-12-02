@@ -48,7 +48,7 @@ PWA 是这三端共用的 Web 核心与开发预览，不再作为独立发布�
 
 后果：0.4.3 APK **不能覆盖安装**到 0.4.2，会报签名不一致；卸载旧版会清掉 WebView localStorage。
 
-当前已把 0.4.3 的密钥固定到 `app/android/keystore/debug.keystore`，今后构建会复用同一签名。**这是必须备份的文件**。不要提交到公开仓库。
+当前已把 0.4.3 的密钥固定到 `app/android/keystore/debug.keystore`，今后构建会复用同一签名。**这是必须备份的文件**。仓库/公开 Git 不包含私钥；新工作树构建前请从交接包或备份复制到 `android/keystore/debug.keystore`，不要重新生成。
 
 如果必须在旧 Android 用户上保留数据：先让用户导出项目 JSON，卸载旧版，安装 0.4.3，再导入。没有旧私钥就无法重新签出与 0.4.2 兼容的 APK。
 
