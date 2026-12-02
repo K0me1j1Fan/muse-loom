@@ -40,14 +40,14 @@ function sample() {
   data.docs.push({
     id: 'doc_1',
     title: '第一章',
-    body: '林砚走进青瓦巷。',
+    body: '某人物走进某地点。',
     folderId: null,
     timelineId: 'tl_main',
   });
   data.entities.push(
-    { id: 'ent_a', type: 'character', name: '林砚', aliases: [], summary: '', attributes: {}, scope: { level: 'world' } },
-    { id: 'ent_b', type: 'place', name: '青瓦巷', attributes: {}, scope: { level: 'world' } },
-    { id: 'ent_c', type: 'item', name: '铜铃', attributes: {}, scope: { level: 'world' } },
+    { id: 'ent_a', type: 'character', name: '某人物', aliases: [], summary: '', attributes: {}, scope: { level: 'world' } },
+    { id: 'ent_b', type: 'place', name: '某地点', attributes: {}, scope: { level: 'world' } },
+    { id: 'ent_c', type: 'item', name: '某物品', attributes: {}, scope: { level: 'world' } },
     { id: 'ent_d', type: 'concept', name: '只有 IF 线有的概念', attributes: {}, scope: { level: 'timeline', timelineIds: ['tl_if'] } },
   );
   data.relations.push({
@@ -60,7 +60,7 @@ function sample() {
   data.events.push({
     id: 'evt_1',
     timelineId: 'tl_main',
-    title: '铜铃易主',
+    title: '某事件',
     at: { kind: 'point', start: 'world:2841-03-12' },
     participants: ['ent_a', 'ent_b'],
     effects: [
@@ -242,7 +242,7 @@ test('trashItems labels records and sorts newest first', () => {
   const items = trashItems(second);
   assert.equal(items.length, 2);
   assert.equal(items[0].kind, 'relation');
-  assert.match(items[0].label, /林砚 → 青瓦巷/);
+  assert.match(items[0].label, /某人物 → 某地点/);
   assert.equal(items[1].kind, 'doc');
   assert.equal(items[1].label, '第一章');
 });
@@ -275,7 +275,7 @@ test('shiftWorldTime keeps the world: prefix and crosses months', () => {
 test('entitiesInText finds names and aliases', () => {
   const data = sample();
   data.entities[0].aliases = ['小砚'];
-  const found = entitiesInText(data, '小砚走进青瓦巷。');
+  const found = entitiesInText(data, '小砚走进某地点。');
   assert.equal(found.length >= 2, true);
   assert.equal(found.some((entity) => entity.id === 'ent_a'), true);
   assert.equal(entitiesInText(data, '').length, 0);

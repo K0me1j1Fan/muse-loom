@@ -28,7 +28,7 @@ jobs:
       - name: Install packager
         run: npm install --prefix electron-build --no-audit --no-fund electron@31.7.7 @electron/packager@18
       - name: Package
-        run: node electron-build/node_modules/@electron/packager/bin/electron-packager.js electron-app MuseLoom --platform=${{ matrix.platform }} --arch=x64 --electron-version=31.7.7 --out=dist-electron --overwrite --app-version=0.3.0
+        run: node electron-build/node_modules/@electron/packager/bin/electron-packager.js electron-app MuseLoom --platform=${{ matrix.platform }} --arch=x64 --electron-version=31.7.7 --out=dist-electron --overwrite --app-version=0.4.3
       - uses: actions/upload-artifact@v4
         with:
           name: MuseLoom-${{ matrix.platform }}-x64

@@ -31,7 +31,7 @@ try {
   page.on('pageerror', (error) => errors.push(String(error)));
   await page.goto('http://127.0.0.1:' + PORT + '/', { waitUntil: 'networkidle' });
   assert((await page.locator('#brand').textContent()) === '织灵', 'app boots without replaceChildren/flat');
-  assert((await page.locator('#tabs').count()) === 0, 'no bottom tabs');
+  assert((await page.locator('#tabs button').count()) === 4, 'four bottom tabs');
   await openRoom(page, '中央书厅');
   await page.getByRole('button', { name: /新文档/ }).click();
   await page.locator('#doc-title').fill('老 WebView');

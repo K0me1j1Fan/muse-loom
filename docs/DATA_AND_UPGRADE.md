@@ -1,0 +1,85 @@
+# 数据、升级与迁移
+
+## 1. 数据位置
+
+| 平台 | 位置 |
+|---|---|
+| PWA / 浏览器 | `localStorage["muse-loom/pwa/v1"]` |
+| Linux Electron | `~/.config/muse-loom` |
+| Windows Electron | `%APPDATA%\muse-loom` |
+| Android | 应用 WebView 的 localStorage（同一包名、同一签名才保留） |
+| 应用内导出 | 顶栏「导出」得到项目 JSON；「导入」恢复 |
+
+PWA 其它键：
+
+- 主题：`muse-loom/pwa/theme`（`system / light / dark`）
+- 引导：`muse-loom/onboarding/v1`（`1` 表示已看）
+- 云服务器：`muse-loom/community-server`
+- 旧大厅风格：`muse-loom/lobby-style`（0.4.3 不读取）
+
+## 2. 数据结构
+
+见 `docs/ARCHITECTURE.md` 与 `docs/legacy/数据模型.schema.json`。顶层 `schemaVersion` 当前为 1；加载时 `migrate()` 会：
+
+- 补 `folders/docs/entities/relations/events/snippets` 数组；
+- 补 `relationKinds = {}`；
+- 补每条 timeline 的 `eras = []`。
+
+新增字段应保持**向后兼容**：旧数据缺字段时补默认值，不要删除旧字段。
+
+## 3. 各平台升级是否保留数据
+
+### PWA
+
+同域名刷新，Service Worker 更新缓存；localStorage 不动。
+
+### Linux / Windows Electron
+
+- Linux：`~/.config/muse-loom` 独立于安装目录；
+- Windows：`%APPDATA%\muse-loom`；
+- 覆盖安装 / 替换程序不会清数据；
+- 不要删除配置目录。
+
+### Android（重要）
+
+Android 更新能否保留数据取决于 **包名 + 签名**：
+
+- 包名：`app.museloom.android`
+- 0.4.2 证书 SHA-256：`921cf5bbd1115b65c6c623979774388747c1e065a0c4f6c6677ab86afd955f0c`
+- 0.4.3 证书 SHA-256：`dc522b69ac9c9ff3c6d36b11ca576a6a2f199405e6d7dcfe2b0c1b1f96fd3981`
+
+旧构建每次 `rm -rf build` 时把 `debug.keystore` 一起删掉，导致 0.4.2 → 0.4.3 签名不同，**不能覆盖安装**。卸载会清 localStorage。
+
+0.4.3 已把密钥固定到：
+
+```
+android/keystore/debug.keystore
+```
+
+未来构建复用该密钥，0.4.3 → 后续版本可正常覆盖升级。该文件必须备份，且不要公开。
+
+#### 0.4.2 用户升级到 0.4.3 的唯一无损路径
+
+1. 在旧版中「导出」项目 JSON；
+2. 卸载旧版；
+3. 安装 0.4.3；
+4. 「导入」JSON。
+
+没有旧私钥，无法生成与 0.4.2 同签名的 0.4.3。不要尝试伪造。
+
+## 4. 版本升级检查清单
+
+- [ ] 先备份 `~/.config/muse-loom` 与 Android keystore；
+- [ ] 准备旧版数据（文档/实体/关系/事件各一条）；
+- [ ] 安装新版（同包名/同签名）；
+- [ ] 核对数据仍在；
+- [ ] 检查 `version.json` 的更新提示；
+- [ ] 回滚方案：保留旧安装包与数据备份。
+
+## 5. 已知兼容边界
+
+- 0.4.3 不读取 `lobby-style`；
+- 0.4.3 移除了大厅入口，但 `lobby.js` 仍随单文件打包（未调用）；
+- 0.4.2 的插画大厅数据没有新增字段，回退不会破坏数据；
+- 书页只做视觉分页，正文始终是全篇；
+- Android 旧 WebView 兼容 shim 只补 `replaceChildren` 与 `Array.flat`，新 API 需谨慎使用。

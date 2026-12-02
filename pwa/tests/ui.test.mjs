@@ -39,7 +39,7 @@ page.on('console', (message) => {
 await page.goto(PAGE_URL, { waitUntil: 'networkidle' });
 await page.waitForTimeout(200);
 assert((await page.locator('#brand').textContent()) === '织灵', 'brand rendered');
-assert((await page.locator('#tabs').count()) === 0, 'no bottom tabs');
+assert((await page.locator('#tabs button').count()) === 4, 'four bottom tabs');
 
 // install prompt surface
 await page.evaluate(() => {
@@ -54,14 +54,8 @@ await page.waitForTimeout(100);
 await page.getByRole('button', { name: '安装应用' }).click();
 assert(await page.evaluate(() => window.__PROMPTED__ === true), 'install prompt invoked');
 
-// lobby
-assert((await page.locator('.room-hit').count()) >= 9, 'illustrated rooms rendered');
-assert((await page.locator('.floor-scene').count()) === 2, 'two floors stacked');
-assert((await page.locator('#view').innerText()).includes('星尘阁'), 'second floor room label');
-await page.screenshot({ path: SHOTS + '00-lobby.png' });
-await page.getByRole('button', { name: '国风' }).click();
-assert((await page.locator('.house-scene').getAttribute('data-style')) === 'chinese', 'chinese lobby style');
-await page.getByRole('button', { name: '欧式' }).click();
+// bottom navigation restored
+assert((await page.locator('#tabs button').count()) === 4, 'four bottom tabs');
 
 // empty state
 await openRoom(page, '中央书厅');
@@ -70,31 +64,31 @@ assert((await page.locator('.empty b').first().textContent()).includes('还没�
 // create a document
 await openRoom(page, '中央书厅');
 await page.getByRole('button', { name: /新文档/ }).click();
-await page.locator('#doc-title').fill('第一章 雨夜');
-await page.locator('#doc-body').fill('# 雨夜\n\n林砚走进青瓦巷，铜铃没有响。');
+await page.locator('#doc-title').fill('示例文档');
+await page.locator('#doc-body').fill('# 某日\n\n某人物走进某地点，某物品没有响。');
 assert((await page.locator('.book').count()) === 1, 'book spread rendered');
 await page.screenshot({ path: SHOTS + '01-editor.png' });
 
 // back and check list
 await page.getByRole('button', { name: '返回' }).click();
-assert((await page.locator('.card h3').first().textContent()) === '第一章 雨夜', 'doc card title');
+assert((await page.locator('.card h3').first().textContent()) === '示例文档', 'doc card title');
 await page.screenshot({ path: SHOTS + '02-write-list.png' });
 
 // codex: create two entities
 await openRoom(page, '设定档案馆');
-await page.locator('#new-entity-name').fill('林砚');
+await page.locator('#new-entity-name').fill('某人物');
 await page.locator('#new-entity-type').selectOption('character');
 await page.getByRole('button', { name: '创建' }).click();
-await page.locator('#entity-summary').fill('青瓦巷长大的抄书匠。');
+await page.locator('#entity-summary').fill('某地点长大的抄书匠。');
 await page.locator('#profile-personality').fill('克制、记仇。');
 await page.screenshot({ path: SHOTS + '03-entity-detail.png' });
 await page.getByRole('button', { name: '返回' }).click();
 
-await page.locator('#new-entity-name').fill('青瓦巷');
+await page.locator('#new-entity-name').fill('某地点');
 await page.locator('#new-entity-type').selectOption('place');
 await page.getByRole('button', { name: '创建' }).click();
 await page.getByRole('button', { name: '返回' }).click();
-await page.locator('.list-item', { hasText: '林砚' }).first().click();
+await page.locator('.list-item', { hasText: '某人物' }).first().click();
 assert((await page.getByRole('button', { name: '添加关系' }).count()) === 1, 'relation add button uses icon label');
 await page.getByRole('button', { name: '返回' }).click();
 await page.screenshot({ path: SHOTS + '04-codex-list.png' });
@@ -102,15 +96,15 @@ await page.screenshot({ path: SHOTS + '04-codex-list.png' });
 // relations
 await openRoom(page, '关系会客厅');
 const names = await page.locator('#new-rel-from option').allTextContents();
-assert(names.includes('林砚') && names.includes('青瓦巷'), 'relation targets available');
-const fromValue = await page.locator('#new-rel-from option', { hasText: '林砚' }).getAttribute('value');
-const toValue = await page.locator('#new-rel-to option', { hasText: '青瓦巷' }).getAttribute('value');
+assert(names.includes('某人物') && names.includes('某地点'), 'relation targets available');
+const fromValue = await page.locator('#new-rel-from option', { hasText: '某人物' }).getAttribute('value');
+const toValue = await page.locator('#new-rel-to option', { hasText: '某地点' }).getAttribute('value');
 await page.locator('#new-rel-from').selectOption(fromValue);
 await page.locator('#new-rel-to').selectOption(toValue);
 await page.locator('#new-rel-kind').selectOption('居住于');
 await page.getByRole('button', { name: '添加', exact: true }).click();
 await page.waitForTimeout(150);
-assert((await page.locator('.card').first().textContent()).includes('林砚 → 青瓦巷'), 'relation row');
+assert((await page.locator('.card').first().textContent()).includes('某人物 → 某地点'), 'relation row');
 await page.screenshot({ path: SHOTS + '05-relations.png' });
 const kindOptions = await page.locator('#new-rel-kind option').allTextContents();
 assert(kindOptions.includes('居住于'), 'character-place kinds include 居住于');
@@ -136,11 +130,11 @@ await page.getByRole('button', { name: '适应' }).click();
 await page.waitForTimeout(250);
 await page.screenshot({ path: SHOTS + '10-graph.png' });
 const fitted = await page.evaluate(() => window.__ML_GRAPH__.debug());
-const linNode = fitted.nodes.find((node) => node.name === '林砚');
+const linNode = fitted.nodes.find((node) => node.name === '某人物');
 const box = await page.locator('#rel-graph').boundingBox();
 await page.mouse.click(box.x + linNode.sx, box.y + linNode.sy);
 await page.waitForTimeout(200);
-assert((await page.locator('#entity-name').inputValue()) === '林砚', 'tap node opens entity');
+assert((await page.locator('#entity-name').inputValue()) === '某人物', 'tap node opens entity');
 await page.getByRole('button', { name: '返回' }).click();
 
 // drag a node and persist positions
@@ -150,7 +144,7 @@ if (!(await page.locator('#rel-graph').count())) {
 }
 await page.waitForTimeout(700);
 const before = await page.evaluate(() => window.__ML_GRAPH__.debug());
-const target = before.nodes.find((node) => node.name === '青瓦巷');
+const target = before.nodes.find((node) => node.name === '某地点');
 const canvasBox = await page.locator('#rel-graph').boundingBox();
 await page.mouse.move(canvasBox.x + target.sx, canvasBox.y + target.sy);
 await page.mouse.down();
@@ -165,43 +159,43 @@ assert(Boolean(stored[target.id]), 'positions persisted');
 
 // list toggle still works
 await page.getByRole('button', { name: '列表' }).click();
-assert((await page.locator('.card').first().textContent()).includes('林砚 → 青瓦巷'), 'list toggle');
+assert((await page.locator('.card').first().textContent()).includes('某人物 → 某地点'), 'list toggle');
 
 // timeline
 await openRoom(page, '编年长廊');
-await page.locator('#new-event-title').fill('铜铃易主');
+await page.locator('#new-event-title').fill('某事件');
 await page.locator('#new-event-time').fill('world:2841-03-12');
 await page.getByRole('button', { name: '添加', exact: true }).click();
 await page.waitForTimeout(150);
-assert((await page.locator('#event-title').inputValue()) === '铜铃易主', 'event detail opened');
+assert((await page.locator('#event-title').inputValue()) === '某事件', 'event detail opened');
 await page.getByRole('button', { name: '返回' }).click();
-assert((await page.locator('.card h3').first().textContent()) === '铜铃易主', 'event created');
+assert((await page.locator('.card h3').first().textContent()) === '某事件', 'event created');
 await page.screenshot({ path: SHOTS + '06-timeline.png' });
-await page.locator('#timeline-name').fill('铜历主线');
+await page.locator('#timeline-name').fill('某时间线');
 await page.locator('#timeline-name').press('Tab');
-await page.locator('#timeline-era-name').fill('铜历');
+await page.locator('#timeline-era-name').fill('某纪元');
 await page.locator('#timeline-era-start').fill('world:2841-01-01');
 await page.getByRole('button', { name: '＋ 纪元' }).click();
 await page.waitForTimeout(100);
-assert((await page.locator('#view').innerText()).includes('铜历'), 'era added');
-await page.locator('.card', { hasText: '铜铃易主' }).first().click();
+assert((await page.locator('#view').innerText()).includes('某纪元'), 'era added');
+await page.locator('.card', { hasText: '某事件' }).first().click();
 await page.locator('#event-title').waitFor();
 await page.locator('.list-item input[type=checkbox]').first().check();
 assert(await page.locator('.list-item input[type=checkbox]').first().isChecked(), 'participant checked');
 await page.getByRole('button', { name: '返回' }).click();
-await page.locator('#timeline-entity-search').fill('林砚');
-await page.locator('.chip', { hasText: '林砚' }).last().click();
+await page.locator('#timeline-entity-search').fill('某人物');
+await page.locator('.chip', { hasText: '某人物' }).last().click();
 await page.waitForTimeout(100);
-assert((await page.locator('.entity-timeline').innerText()).includes('铜铃易主'), 'entity timeline graph');
+assert((await page.locator('.entity-timeline').innerText()).includes('某事件'), 'entity timeline graph');
 
 // entity <-> event timeline (participant already set above)
 await openRoom(page, '设定档案馆');
-await page.locator('.list-item', { hasText: '林砚' }).first().click();
-assert((await page.locator('.card', { hasText: '铜铃易主' }).count()) >= 1, 'entity timeline shows event');
-const timelineCard = page.locator('.card', { hasText: '铜铃易主' }).first();
+await page.locator('.list-item', { hasText: '某人物' }).first().click();
+assert((await page.locator('.card', { hasText: '某事件' }).count()) >= 1, 'entity timeline shows event');
+const timelineCard = page.locator('.card', { hasText: '某事件' }).first();
 await timelineCard.getByRole('button', { name: '+1 天' }).click();
 await page.waitForTimeout(120);
-await page.locator('.card', { hasText: '铜铃易主' }).first().getByRole('button', { name: '铜铃易主' }).click();
+await page.locator('.card', { hasText: '某事件' }).first().getByRole('button', { name: '某事件' }).click();
 assert((await page.locator('#event-time').inputValue()) === 'world:2841-03-13', 'time nudged from entity timeline');
 await page.getByRole('button', { name: '返回' }).click();
 await openRoom(page, '编年长廊');
@@ -212,10 +206,10 @@ await page.screenshot({ path: SHOTS + '16-timeline.png' });
 
 // writing context panel
 await openRoom(page, '中央书厅');
-await page.locator('.card', { hasText: '第一章 雨夜' }).first().click();
+await page.locator('.card', { hasText: '示例文档' }).first().click();
 await page.getByRole('button', { name: '上下文' }).click();
-assert((await page.locator('#doc-context').innerText()).includes('林砚'), 'context lists mentioned entity');
-assert((await page.locator('#doc-context').innerText()).includes('铜铃易主'), 'context lists related event');
+assert((await page.locator('#doc-context').innerText()).includes('某人物'), 'context lists mentioned entity');
+assert((await page.locator('#doc-context').innerText()).includes('某事件'), 'context lists related event');
 await page.getByRole('button', { name: '关闭上下文' }).click();
 assert((await page.locator('#doc-context').count()) === 0, 'context closes');
 
@@ -235,9 +229,9 @@ assert((await page.locator('.update-box').innerText()).includes('9.9.9'), 'updat
 // persistence across reload
 await page.reload({ waitUntil: 'networkidle' });
 await openRoom(page, '中央书厅');
-assert((await page.locator('.card h3').first().textContent()) === '第一章 雨夜', 'doc persisted');
+assert((await page.locator('.card h3').first().textContent()) === '示例文档', 'doc persisted');
 const raw = await page.evaluate(() => localStorage.getItem('muse-loom/pwa/v1'));
-assert(raw.includes('铜铃易主'), 'localStorage contains event');
+assert(raw.includes('某事件'), 'localStorage contains event');
 
 // folders
 await openRoom(page, '中央书厅');

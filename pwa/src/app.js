@@ -47,7 +47,7 @@ import { vaultSupported, pickVault, writeFiles, readVault } from './vault.js';
 const STORAGE_KEY = 'muse-loom/pwa/v1';
 let savedPositions = loadPositions(window.localStorage);
 let savedView = loadView(window.localStorage);
-const APP_VERSION = '0.4.2-pwa';
+const APP_VERSION = '0.4.3-pwa';
 let installPrompt = null;
 
 const THEME_KEY = 'muse-loom/pwa/theme';
@@ -124,7 +124,7 @@ function saveData() {
 
 const state = {
   data: loadData(),
-  route: 'lobby',
+  route: 'write',
   floor: 1,
   lobbyStyle: (() => { try { return localStorage.getItem('muse-loom/lobby-style') || 'euro'; } catch (error) { return 'euro'; } })(),
   lastRoute: null,
@@ -378,7 +378,7 @@ function createEvent(draft) {
       id,
       timelineId: 'tl_main',
       title: draft.title || '未命名事件',
-      at: { kind: 'point', start: draft.at || 'world:2841-01-01', precision: 'day' },
+      at: { kind: 'point', start: draft.at || 'world:0001-01-01', precision: 'day' },
       participants: [],
       effects: [],
       tags: [],
@@ -545,7 +545,6 @@ function findEvent(id) {
 function renderTabs() {
   const tabs = document.getElementById('tabs');
   const items = [
-    ['lobby', '大厅', '<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10.5V20h14v-9.5"/><path d="M9.5 20v-5h5v5"/>'],
     ['write', '写作', '<path d="M4 20h4l10-10a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13 6l3 3"/>'],
     ['codex', '设定', '<path d="M6 4h9l3 3v13H6z"/><path d="M15 4v3h3"/><path d="M9 12h6M9 16h4"/>'],
     [
@@ -1216,7 +1215,6 @@ function renderWrite() {
           ),
         )
       : el('div', { class: 'empty' }, el('b', {}, '还没有文档'), el('p', {}, '写下第一段。人物与地点可以稍后在「设定」里补。'))),
-    roomNav('write'),
   ];
 }
 
@@ -1668,7 +1666,6 @@ function renderCodex() {
           ),
         )
       : el('div', { class: 'empty' }, el('b', {}, '这里还没有设定'), el('p', {}, '人物、物品、地点、组织、概念都会出现在这里。'))),
-    roomNav('codex'),
   ];
 }
 
@@ -2159,7 +2156,6 @@ function renderRelations() {
         )
       : el('div', { class: 'empty' }, el('b', {}, '还没有关系'), el('p', {}, '先建两个实体，再在这里连线。'))),
     addRelationForm,
-    roomNav('rel'),
   ];
 }
 
@@ -2253,7 +2249,7 @@ function renderTimeline() {
   const cursor = events.length ? state.cursor : 0;
   const cursorEvent = events[cursor];
   const titleInput = el('input', { id: 'new-event-title', placeholder: '事件标题' });
-  const timeInput = el('input', { id: 'new-event-time', value: 'world:2841-01-01', placeholder: 'world:2841-01-01' });
+  const timeInput = el('input', { id: 'new-event-time', value: 'world:0001-01-01', placeholder: 'world:0001-01-01' });
 
   const timeline = currentTimeline();
   const entities = alive(state.data.entities);
@@ -2275,7 +2271,7 @@ function renderTimeline() {
           const nameInput = document.getElementById('timeline-era-name');
           const startInput = document.getElementById('timeline-era-start');
           const name = (nameInput && nameInput.value.trim()) || '';
-          const start = (startInput && startInput.value.trim()) || 'world:2841-01-01';
+          const start = (startInput && startInput.value.trim()) || 'world:0001-01-01';
           if (!name) { toast('先写纪元名称'); return; }
           patchTimeline((item) => { item.eras = (item.eras || []).concat({ id: uid('era'), name, start }); });
           toast('已添加纪元：' + name);
@@ -2283,8 +2279,8 @@ function renderTimeline() {
         } }, '＋ 纪元'),
       ),
       el('div', { class: 'row', style: 'margin-top:8px' },
-        el('input', { id: 'timeline-era-name', placeholder: '纪元名称，如 铜历' }),
-        el('input', { id: 'timeline-era-start', value: 'world:2841-01-01', placeholder: 'world:2841-01-01' }),
+        el('input', { id: 'timeline-era-name', placeholder: '纪元名称（自定义）' }),
+        el('input', { id: 'timeline-era-start', value: 'world:0001-01-01', placeholder: 'world:0001-01-01' }),
       ),
       timeline.eras && timeline.eras.length
         ? el('div', { class: 'row', style: 'margin-top:8px;flex-wrap:wrap' },
@@ -2308,7 +2304,7 @@ function renderTimeline() {
         class: 'search',
         id: 'timeline-entity-search',
         type: 'search',
-        placeholder: '检索实体，如 林砚',
+        placeholder: '检索实体名称…',
         value: state.timelineQuery || '',
         oninput: (input) => { state.timelineQuery = input.target.value; render(); },
       }),
@@ -2402,7 +2398,6 @@ function renderTimeline() {
         ),
       ),
     ),
-    roomNav('timeline'),
   ];
 }
 
@@ -2506,11 +2501,9 @@ function render() {
     .filter((node) => node !== null && node !== undefined && node !== false && node !== '');
   const routeChanged = state.lastRoute !== state.route;
   state.lastRoute = state.route;
-  const mount = () => {
-    view.replaceChildren(...nodes);
-    view.classList.toggle('view-enter', routeChanged);
-  };
-  mount();
+  view.replaceChildren(...nodes);
+  view.classList.toggle('view-enter', routeChanged);
+  renderTabs();
   buildAppbar();
   view.classList.toggle('has-context', Boolean(state.detail && state.detail.kind === 'doc' && state.contextOpen));
   if (state.route === 'rel' && state.relView === 'graph') {
@@ -2568,21 +2561,6 @@ function buildAppbar() {
   }
 
   buttons.push(
-    el(
-      'button',
-      {
-        class: 'btn ghost icon-btn',
-        type: 'button',
-        title: '大厅',
-        'aria-label': '大厅',
-        onclick: () => {
-          state.route = 'lobby';
-          state.detail = null;
-          render();
-        },
-        html: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10.5V20h14v-9.5"/><path d="M9.5 20v-5h5v5"/></svg>',
-      },
-    ),
     el(
       'button',
       {
