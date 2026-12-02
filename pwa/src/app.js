@@ -47,7 +47,7 @@ import { vaultSupported, pickVault, writeFiles, readVault } from './vault.js';
 const STORAGE_KEY = 'muse-loom/pwa/v1';
 let savedPositions = loadPositions(window.localStorage);
 let savedView = loadView(window.localStorage);
-const APP_VERSION = '0.4.4-pwa';
+const APP_VERSION = '0.4.5-pwa';
 let installPrompt = null;
 
 const THEME_KEY = 'muse-loom/pwa/theme';
@@ -283,13 +283,29 @@ function downloadTextFile(text, filename, type) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-function exportJsonData() {
+function nativeFileBridge() {
   try {
-    downloadTextFile(
-      exportAsJson(state.data),
-      'muse-loom-' + new Date().toISOString().slice(0, 10) + '.json',
-      'application/json;charset=utf-8',
-    );
+    return window.MuseLoomNative && window.MuseLoomNative.supportsFileTransfer() ? window.MuseLoomNative : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function exportJsonData() {
+  const text = exportAsJson(state.data);
+  const filename = 'muse-loom-' + new Date().toISOString().slice(0, 10) + '.json';
+  const bridge = nativeFileBridge();
+  if (bridge) {
+    try {
+      bridge.exportText(text, filename);
+      toast('请选择备份保存位置');
+      return;
+    } catch (error) {
+      // Fall through to browser download.
+    }
+  }
+  try {
+    downloadTextFile(text, filename, 'application/json;charset=utf-8');
     toast('已导出 JSON');
   } catch (error) {
     toast('下载未启动，请在设置中使用「复制 JSON」');
@@ -321,28 +337,42 @@ async function copyJsonData() {
 function importJsonFile(file) {
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = () => {
-    let parsed;
-    try {
-      parsed = JSON.parse(String(reader.result));
-    } catch (error) {
-      toast('不是合法的 JSON');
-      return;
-    }
-    const result = validateImport(parsed);
-    if (!result.ok) {
-      toast('导入失败：' + result.error);
-      return;
-    }
-    state.data = result.data;
-    saveData();
-    state.detail = null;
-    state.moreOpen = false;
-    render();
-    toast('已导入');
-  };
+  reader.onload = () => importJsonText(String(reader.result));
   reader.readAsText(file);
 }
+
+function importJsonText(text) {
+  let parsed;
+  try {
+    parsed = JSON.parse(String(text || ''));
+  } catch (error) {
+    toast('不是合法的 JSON');
+    return false;
+  }
+  const result = validateImport(parsed);
+  if (!result.ok) {
+    toast('导入失败：' + result.error);
+    return false;
+  }
+  state.data = result.data;
+  saveData();
+  state.detail = null;
+  state.moreOpen = false;
+  render();
+  toast('已导入');
+  return true;
+}
+
+function importJsonNative() {
+  const bridge = nativeFileBridge();
+  if (!bridge) {
+    toast('当前环境不支持系统文件选择器');
+    return;
+  }
+  bridge.importText();
+}
+
+window.__MUSE_LOOM_IMPORT__ = importJsonText;
 
 function fileImportButton(id, label, onFile, className = 'btn') {
   return el(
@@ -1119,6 +1149,7 @@ function renderAccountSheet() {
 
 function renderSettings() {
   const themes = [['system', '跟随系统'], ['light', '浅色'], ['dark', '深色']];
+  const hasNativeFiles = Boolean(nativeFileBridge());
   const cloudPanel = state.cloudAdvanced
     ? [
         el('p', { class: 'meta' }, state.account ? '已登录：' + state.account.email : '当前：本地模式（未登录）。'),
@@ -1167,7 +1198,9 @@ function renderSettings() {
       el('div', { class: 'row wrap settings-actions' },
         el('button', { class: 'btn primary', type: 'button', onclick: exportJsonData }, '导出 JSON'),
         el('button', { class: 'btn', type: 'button', onclick: copyJsonData }, '复制 JSON'),
-        fileImportButton('settings-import-json', '导入 JSON', importJsonFile),
+        hasNativeFiles
+          ? el('button', { class: 'btn', type: 'button', onclick: importJsonNative }, '从文件恢复')
+          : fileImportButton('settings-import-json', '导入 JSON', importJsonFile),
         el('button', { class: 'btn', type: 'button', onclick: exportVault }, '导出到文件夹'),
         el('button', { class: 'btn', type: 'button', onclick: importVault }, '从文件夹导入'),
       ),
@@ -2946,7 +2979,14 @@ function buildAppbar() {
           role: 'menuitem',
           onclick: () => { state.moreOpen = false; buildAppbar(); exportJsonData(); },
         }, el('span', {}, '导出 JSON'), el('span', { class: 'menu-hint' }, '备份')),
-        fileImportButton('appbar-import-json', '导入 JSON', importJsonFile, 'menu-item file-menu-item'),
+        nativeFileBridge()
+          ? el('button', {
+              class: 'menu-item',
+              type: 'button',
+              role: 'menuitem',
+              onclick: () => { state.moreOpen = false; buildAppbar(); importJsonNative(); },
+            }, el('span', {}, '从文件恢复'), el('span', { class: 'menu-hint' }, 'JSON'))
+          : fileImportButton('appbar-import-json', '导入 JSON', importJsonFile, 'menu-item file-menu-item'),
       )
     : null;
 

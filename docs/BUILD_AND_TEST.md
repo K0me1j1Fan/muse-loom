@@ -63,7 +63,7 @@ ELECTRON_MIRROR=https://cdn.npmmirror.com/binaries/electron/ \
 /home/k0me1j1fan/dsh_plugin/electron-build/node_modules/.bin/electron-packager \
   ./electron MuseLoom --platform=linux --arch=x64 \
   --electron-version=31.7.7 --out=../dist-electron \
-  --overwrite --app-version=0.4.4
+  --overwrite --app-version=0.4.5
 ```
 
 再组 deb（`/opt/muse-loom` + `/usr/bin/muse-loom` 包装 + desktop + 图标）：
@@ -80,10 +80,10 @@ AppImage：把 `MuseLoom-linux-x64` 放进 `AppDir/opt/museloom`，写 `AppRun`�
 
 ```bash
 electron-packager ./electron MuseLoom --platform=win32 --arch=x64 \
-  --electron-version=31.7.7 --out=../dist-electron --overwrite --app-version=0.4.4
+  --electron-version=31.7.7 --out=../dist-electron --overwrite --app-version=0.4.5
 ```
 
-NSIS 脚本用 `makensis` 生成 `MuseLoom-Setup-0.4.4.exe`。安装器未签名，Windows SmartScreen 会提示。
+NSIS 脚本用 `makensis` 生成 `MuseLoom-Setup-0.4.5.exe`。安装器未签名，Windows SmartScreen 会提示。
 
 ## 5. Android
 
@@ -98,7 +98,7 @@ cp ../pwa/dist/MuseLoom.html assets/index.html
 
 - 无 Gradle；`aapt2` / `javac` / `d8` / `zipalign` / `apksigner`；
 - 包名 `app.museloom.android`，minSdk 23，targetSdk 34；
-- 签名使用 `app/android/keystore/debug.keystore`，**不要删除/重建**；
+- 签名使用 `app/android/keystore/debug.keystore`，**不要删除/重建**；缺失或证书不匹配时构建会直接失败；
 - 每次发布把 `versionCode` +1，`versionName` 与主版本一致；
 - 当前 0.4.3 签名与 0.4.2 不同，升级限制见 `DATA_AND_UPGRADE.md`。
 
@@ -109,7 +109,7 @@ cd app/pwa && npm test
 # Android
 apksigner verify --print-certs <apk>
 # Linux
-sudo dpkg -i releases/0.4.4/muse-loom_0.4.4_amd64.deb
+sudo dpkg -i releases/0.4.5/muse-loom_0.4.5_amd64.deb
 muse-loom
 ```
 

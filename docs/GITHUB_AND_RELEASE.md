@@ -11,9 +11,9 @@
 当前状态：
 
 - GitHub 最新 Release：**v0.4.3**
-- 本地工作版本：**0.4.4（本地已打包，尚未推送/发布）**
-- Pages 上的更新清单尚未发布 0.4.4
-- `pwa/version.json` 已改为 0.4.4，**GitHub 同步并创建 Release 前不要部署 Pages**
+- 本地工作版本：**0.4.5（本地已打包，尚未推送/发布）**
+- Pages 上的更新清单尚未发布 0.4.5
+- `pwa/version.json` 已改为 0.4.5，**GitHub 同步并创建 Release 前不要部署 Pages**
 
 ## 2. 认证
 

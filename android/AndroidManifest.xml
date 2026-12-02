@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="app.museloom.android"
-    android:versionCode="14"
-    android:versionName="0.4.4">
+    android:versionCode="15"
+    android:versionName="0.4.5">
 
     <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -12,6 +12,9 @@
         android:icon="@drawable/icon"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:restoreAnyVersion="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:supportsRtl="true">
         <activity
             android:name="app.museloom.MainActivity"

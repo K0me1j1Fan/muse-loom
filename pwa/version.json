@@ -1,8 +1,8 @@
 {
-  "version": "0.4.4",
-  "notes": "重做移动与桌面工作台；支持批量关系和二级检索；修复 JSON 导出与版本更新",
+  "version": "0.4.5",
+  "notes": "修复 Android 文件备份与恢复，增加签名校验保护；保留工作台、批量关系和 JSON 导出更新修复",
   "page": "https://k0me1j1fan.github.io/muse-loom/",
-  "android": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.4/MuseLoom-android-0.4.4.apk",
-  "windows": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.4/MuseLoom-Setup-0.4.4.exe",
-  "linux": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.4/MuseLoom-0.4.4-x86_64.AppImage"
+  "android": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.5/MuseLoom-android-0.4.5.apk",
+  "windows": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.5/MuseLoom-Setup-0.4.5.exe",
+  "linux": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.5/MuseLoom-0.4.5-x86_64.AppImage"
 }

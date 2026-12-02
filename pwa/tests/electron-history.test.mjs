@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const PLAYWRIGHT = process.env.PLAYWRIGHT_MODULE || '/home/k0me1j1fan/.npm-global/lib/node_modules/@playwright/cli/node_modules/playwright/index.mjs';
 const OLD_BIN = process.env.OLD_MUSE_LOOM_BIN || '/opt/muse-loom/MuseLoom';
-const NEW_BIN = process.env.NEW_MUSE_LOOM_BIN || new URL('../../releases/0.4.4/MuseLoom-linux-x64/MuseLoom', import.meta.url).pathname;
+const NEW_BIN = process.env.NEW_MUSE_LOOM_BIN || new URL('../../releases/0.4.5/MuseLoom-linux-x64/MuseLoom', import.meta.url).pathname;
+const VERSION = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version;
 
 async function waitForCdp(port) {
   const endpoint = 'http://127.0.0.1:' + port;
@@ -91,14 +92,14 @@ try {
   newBrowser = await chromium.connectOverCDP(newApp.endpoint);
   const newPage = newBrowser.contexts()[0].pages()[0];
   await newPage.waitForLoadState('domcontentloaded');
-  assert.match(await newPage.locator('#version').textContent(), /v0\.4\.4-pwa/, 'new package reports 0.4.4');
+  assert.equal(await newPage.locator('#version').textContent(), 'v' + VERSION + '-pwa', 'new package reports current version');
   assert.equal(await newPage.getByText('历史文档').count(), 1, 'new package inherits historical document');
   const inherited = JSON.parse(await newPage.evaluate(() => localStorage.getItem('muse-loom/pwa/v1')));
   assert.deepEqual(inherited.docs, legacy.docs, 'historical documents remain byte-equivalent');
   assert.deepEqual(inherited.entities, legacy.entities, 'historical entities remain byte-equivalent');
   assert.deepEqual(inherited.relations, legacy.relations, 'historical relations and legacy fields remain byte-equivalent');
   assert.deepEqual(inherited.events, legacy.events, 'historical events remain byte-equivalent');
-  console.log('ELECTRON HISTORY OK: installed 0.4.3 -> packaged 0.4.4 kept historical project data');
+  console.log('ELECTRON HISTORY OK: installed 0.4.3 -> packaged ' + VERSION + ' kept historical project data');
 } finally {
   await stop(oldProcess, oldBrowser);
   await stop(newProcess, newBrowser);

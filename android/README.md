@@ -6,7 +6,7 @@
 - Activity：`app.museloom.MainActivity`
 - minSdk 23 / targetSdk 34
 - 签名密钥：`keystore/debug.keystore`（**不要删除/重建**）
-- 当前版本：0.4.3，versionCode 13
+- 当前版本：0.4.5，versionCode 15
 
 ## 构建
 
@@ -19,6 +19,8 @@ cp ../pwa/dist/MuseLoom.html assets/index.html
 
 脚本使用 `aapt2 + javac + d8 + zipalign + apksigner`，不需要 Gradle。
 
+脚本会校验固定证书 `dc522b69...fd3981`。密钥缺失或证书不符会直接失败，绝不自动生成新密钥。
+
 ## 升级注意
 
-0.4.3 与 0.4.2 的签名证书不同，**不能覆盖安装**。详见 `../../docs/DATA_AND_UPGRADE.md`。
+0.4.3、0.4.4、0.4.5 使用同一签名，可以覆盖升级。更早版本签名不同，升级前必须先从旧版导出 JSON。新版支持系统文件选择器“导出 JSON / 从文件恢复”，详见 `../../docs/DATA_AND_UPGRADE.md`。

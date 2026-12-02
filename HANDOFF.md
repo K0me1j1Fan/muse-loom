@@ -20,12 +20,12 @@ PWA 是这三端共用的 Web 核心与开发预览，不再作为独立发布�
 
 | 项目 | 状态 |
 |---|---|
-| 当前工作版本 | **0.4.4**，已本地打包，待同步 GitHub |
+| 当前工作版本 | **0.4.5**，已本地打包，待同步 GitHub |
 | GitHub 最新 Release | **v0.4.3** |
 | GitHub 仓库 | https://github.com/K0me1j1Fan/muse-loom |
 | Pages / 更新清单 | https://k0me1j1fan.github.io/muse-loom/ |
-| 0.4.4 源码是否已推送 | **否，等待 GitHub 同步** |
-| Android 更新签名 | **0.4.4 与 0.4.3 一致，可覆盖升级** |
+| 0.4.5 源码是否已推送 | **否，等待 GitHub 同步** |
+| Android 更新签名 | **0.4.5 与 0.4.3/0.4.4 一致，可覆盖升级** |
 
 0.4.3 的内容是：
 

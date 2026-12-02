@@ -440,6 +440,47 @@ assert(!(await tabletPage.evaluate(() => document.documentElement.scrollWidth > 
 await tabletPage.screenshot({ path: SHOTS + '20-tablet.png' });
 await tabletContext.close();
 
+// Android native file bridge uses system file pickers instead of blob downloads.
+const nativeContext = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 1,
+  serviceWorkers: 'block',
+  locale: 'zh-CN',
+});
+await nativeContext.addInitScript(() => {
+  localStorage.setItem('muse-loom/onboarding/v1', '1');
+  window.MuseLoomNative = {
+    supportsFileTransfer: () => true,
+    exportText: (text, filename) => { window.__NATIVE_EXPORT__ = { text, filename }; },
+    importText: () => { window.__NATIVE_IMPORT_CALLED__ = true; },
+  };
+});
+const nativePage = await nativeContext.newPage();
+await nativePage.goto(PAGE_URL, { waitUntil: 'networkidle' });
+await openSettings(nativePage);
+assert(await nativePage.getByRole('button', { name: '从文件恢复' }).isVisible(), 'native import action visible');
+await nativePage.getByRole('button', { name: '导出 JSON', exact: true }).click();
+const nativeExport = await nativePage.evaluate(() => window.__NATIVE_EXPORT__);
+assert(nativeExport && nativeExport.filename.endsWith('.json'), 'native export opens file saver');
+await nativePage.getByRole('button', { name: '从文件恢复' }).click();
+assert(await nativePage.evaluate(() => window.__NATIVE_IMPORT_CALLED__ === true), 'native import opens file picker');
+const nativePayload = {
+  schemaVersion: 1,
+  project: { name: '恢复项目' },
+  timelines: [{ id: 'tl_main', name: '主线', isMain: true, eras: [] }],
+  folders: [],
+  docs: [{ id: 'doc_native', title: '系统文件恢复文档', body: '未丢失', status: 'draft' }],
+  entities: [],
+  relations: [],
+  relationKinds: {},
+  events: [],
+  snippets: [],
+};
+assert(await nativePage.evaluate((text) => window.__MUSE_LOOM_IMPORT__(text), JSON.stringify(nativePayload)), 'native import callback accepts backup');
+await openRoom(nativePage, '中央书厅');
+assert((await nativePage.getByText('系统文件恢复文档').count()) === 1, 'native backup restores project data');
+await nativeContext.close();
+
 assert(errors.length === 0, 'no page errors, got: ' + errors.join(' | '));
 const external = requests.filter((url) => !url.startsWith(PAGE_URL) && !url.startsWith('data:') && !url.startsWith('blob:'));
 assert(external.length === 0, 'no external requests, got: ' + external.join(', '));

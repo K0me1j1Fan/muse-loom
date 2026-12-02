@@ -8,7 +8,7 @@
 | Linux Electron | `~/.config/MuseLoom` |
 | Windows Electron | `%APPDATA%\MuseLoom` |
 | Android | 应用 WebView 的 localStorage（同一包名、同一签名才保留） |
-| 应用内导出 | 顶栏「导出」得到项目 JSON；「导入」恢复 |
+| 应用内导出 | 设置 →「导出 JSON」保存项目文件；「从文件恢复」导入 |
 
 PWA 其它键：
 
@@ -47,6 +47,7 @@ Android 更新能否保留数据取决于 **包名 + 签名**：
 - 包名：`app.museloom.android`
 - 0.4.2 证书 SHA-256：`921cf5bbd1115b65c6c623979774388747c1e065a0c4f6c6677ab86afd955f0c`
 - 0.4.3 证书 SHA-256：`dc522b69ac9c9ff3c6d36b11ca576a6a2f199405e6d7dcfe2b0c1b1f96fd3981`
+- 0.4.4 / 0.4.5 证书 SHA-256：同上
 
 旧构建每次 `rm -rf build` 时把 `debug.keystore` 一起删掉，导致 0.4.2 → 0.4.3 签名不同，**不能覆盖安装**。卸载会清 localStorage。
 
@@ -58,6 +59,8 @@ app/android/keystore/debug.keystore
 
 未来构建复用该密钥，0.4.3 → 后续版本可正常覆盖升级。该文件必须备份，且不要公开。
 
+Android 0.4.5 起，「导出 JSON」会打开系统文件保存器，「从文件恢复」会打开系统文件选择器，避免 Blob 下载在 WebView 中失效。系统还会按 `backup_rules.xml` / `data_extraction_rules.xml` 备份 WebView 数据，但自动备份不能代替手动导出。
+
 #### 签名不同版本的无损升级路径
 
 1. 在旧版中「导出」项目 JSON；
@@ -65,7 +68,7 @@ app/android/keystore/debug.keystore
 3. 安装新版；
 4. 「导入」JSON。
 
-没有旧私钥，无法生成与 0.4.2 同签名的 0.4.3。不要尝试伪造。
+没有旧私钥，无法生成与 0.4.2 或更早 0.3.x 同签名的新版。不要尝试伪造。
 
 ## 4. 版本升级检查清单
 

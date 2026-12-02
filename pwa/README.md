@@ -31,7 +31,7 @@ Chrome / Edge 可「添加到主屏幕」；PWA 安装要求 HTTPS 或 localhost
 - **关系**：支持组织→多角色等批量连线；目标实体可按名称、类型和关联组织二级筛选；保留触摸图谱与列表视图、通用关系词表
 - **编年**：事件列表（按世界时间排序）、参与者、新建/编辑/删除
 - **回收站**：软删除、30 天保留、逐条恢复/永久删除/清空（关系、文件夹同样可恢复）
-- **数据**：JSON 下载、复制与导入；**库（文件夹）**：导出为 `project.json` + Markdown 树，换设备选回文件夹即可导入（Chromium 目录 API；不支持的浏览器用 JSON）
+- **数据**：JSON 下载、复制与导入；Android 使用系统文件选择器保存/恢复，避免 WebView 下载失效；**库（文件夹）**：导出为 `project.json` + Markdown 树
 - 所有写作数据在浏览器 `localStorage["muse-loom/pwa/v1"]`，默认只保存在本机；只有同源更新检查会读取 `version.json`
 - **更新**：Service Worker 缓存 + 「有新版本，刷新」握手，刷新即新版、不丢数据
 - **主题**：跟随系统明暗
@@ -77,6 +77,7 @@ npm test            # core 18 + graph 5 + vault 4 + UI + vault UI + 更新 + 主
 npm run test:core
 npm run test:ui     # 需要 Playwright Chromium
 npm run test:update
+npm run test:electron-history # 验证 0.4.3 → 当前 Linux 包保留历史数据
 ```
 
 Playwright 模块与浏览器路径可用环境变量覆盖：

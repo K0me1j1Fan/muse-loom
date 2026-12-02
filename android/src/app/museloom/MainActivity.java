@@ -15,15 +15,28 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.JavascriptInterface;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private static final String PAGES = "https://k0me1j1fan.github.io/muse-loom/";
+    private static final int REQUEST_EXPORT_JSON = 1001;
+    private static final int REQUEST_IMPORT_JSON = 1002;
+    private static final int MAX_IMPORT_BYTES = 32 * 1024 * 1024;
     private WebView webView;
     private boolean triedRemote = false;
+    private String pendingExport = null;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -41,6 +54,7 @@ public class MainActivity extends Activity {
             settings.setSupportZoom(false);
             settings.setBuiltInZoomControls(false);
             settings.setMediaPlaybackRequiresUserGesture(false);
+            webView.addJavascriptInterface(new NativeFileBridge(), "MuseLoomNative");
             webView.setWebViewClient(new WebViewClient() {
                 @Override
                 public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
@@ -69,6 +83,95 @@ public class MainActivity extends Activity {
             setContentView(webView);
         } catch (Throwable error) {
             showFallback(error.toString());
+        }
+    }
+
+    private void toast(String message) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+    }
+
+    private final class NativeFileBridge {
+        @JavascriptInterface
+        public boolean supportsFileTransfer() {
+            return true;
+        }
+
+        @JavascriptInterface
+        public void exportText(String text, String filename) {
+            pendingExport = text;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("application/json");
+                    intent.putExtra(Intent.EXTRA_TITLE, filename);
+                    startActivityForResult(intent, REQUEST_EXPORT_JSON);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void importText() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("application/json");
+                    startActivityForResult(intent, REQUEST_IMPORT_JSON);
+                }
+            });
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (resultCode != RESULT_OK || data == null || data.getData() == null) {
+            if (requestCode == REQUEST_EXPORT_JSON) pendingExport = null;
+            return;
+        }
+        Uri uri = data.getData();
+        try {
+            if (requestCode == REQUEST_EXPORT_JSON) {
+                String text = pendingExport == null ? "" : pendingExport;
+                pendingExport = null;
+                try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                    if (out == null) throw new IllegalStateException("openOutputStream returned null");
+                    out.write(text.getBytes(StandardCharsets.UTF_8));
+                }
+                toast("备份已保存");
+            } else if (requestCode == REQUEST_IMPORT_JSON) {
+                String text;
+                try (InputStream in = getContentResolver().openInputStream(uri)) {
+                    if (in == null) throw new IllegalStateException("openInputStream returned null");
+                    ByteArrayOutputStream output = new ByteArrayOutputStream();
+                    byte[] buffer = new byte[8192];
+                    int total = 0;
+                    int count;
+                    while ((count = in.read(buffer)) != -1) {
+                        total += count;
+                        if (total > MAX_IMPORT_BYTES) throw new IllegalStateException("备份文件过大");
+                        output.write(buffer, 0, count);
+                    }
+                    text = new String(output.toByteArray(), StandardCharsets.UTF_8);
+                }
+                final String payload = text;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (webView != null) {
+                            webView.evaluateJavascript(
+                                "window.__MUSE_LOOM_IMPORT__ && window.__MUSE_LOOM_IMPORT__(" + JSONObject.quote(payload) + ");",
+                                null
+                            );
+                        }
+                    }
+                });
+            }
+        } catch (Throwable error) {
+            toast("文件操作失败：" + error.getMessage());
         }
     }
 
