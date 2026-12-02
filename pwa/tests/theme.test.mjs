@@ -1,5 +1,6 @@
 import { launchBrowser } from './pw.mjs';
 import { spawn } from 'node:child_process';
+import { openSettings } from './nav.mjs';
 
 const ROOT = new URL('../', import.meta.url).pathname;
 const PORT = 4177;
@@ -30,7 +31,7 @@ try {
   const bg = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
 
   assert((await theme()) === 'light', 'system light by default');
-  await page.getByRole('button', { name: '设置' }).click();
+  await openSettings(page);
   await page.getByRole('button', { name: '浅色' }).click();
   assert((await theme()) === 'light', 'explicit light');
   await page.getByRole('button', { name: '深色' }).click();
@@ -42,7 +43,7 @@ try {
 
   await page.reload({ waitUntil: 'networkidle' });
   assert((await theme()) === 'dark', 'theme persists across reload');
-  await page.getByRole('button', { name: '设置' }).click();
+  await openSettings(page);
   await page.getByRole('button', { name: '跟随系统' }).click();
   assert((await theme()) === 'light', 'back to system (light)');
 

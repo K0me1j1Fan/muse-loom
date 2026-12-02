@@ -1,7 +1,8 @@
 import { launchBrowser } from './pw.mjs';
 import { mkdirSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
-import { openRoom } from './nav.mjs';
+import { openMore, openRoom, openSettings, openTrash } from './nav.mjs';
 
 const ROOT = new URL('../', import.meta.url).pathname;
 const PORT = 4174;
@@ -40,6 +41,13 @@ await page.goto(PAGE_URL, { waitUntil: 'networkidle' });
 await page.waitForTimeout(200);
 assert((await page.locator('#brand').textContent()) === '织灵', 'brand rendered');
 assert((await page.locator('#tabs button').count()) === 4, 'four bottom tabs');
+assert(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), 'mobile has no horizontal overflow');
+
+await openMore(page);
+assert((await page.locator('#appbar-menu').innerText()).includes('导出 JSON'), 'more menu contains data actions');
+await page.screenshot({ path: SHOTS + '18-more-menu.png' });
+await page.keyboard.press('Escape');
+assert((await page.locator('#appbar-menu').count()) === 0, 'Escape closes more menu');
 
 // install prompt surface
 await page.evaluate(() => {
@@ -72,10 +80,15 @@ await page.screenshot({ path: SHOTS + '01-editor.png' });
 // back and check list
 await page.getByRole('button', { name: '返回' }).click();
 assert((await page.locator('.card h3').first().textContent()) === '示例文档', 'doc card title');
+await page.locator('.card.tap').first().focus();
+await page.keyboard.press('Enter');
+assert((await page.locator('#doc-title').inputValue()) === '示例文档', 'keyboard opens document card');
+await page.getByRole('button', { name: '返回' }).click();
 await page.screenshot({ path: SHOTS + '02-write-list.png' });
 
 // codex: create two entities
 await openRoom(page, '设定档案馆');
+await page.getByRole('button', { name: /新设定/ }).click();
 await page.locator('#new-entity-name').fill('某人物');
 await page.locator('#new-entity-type').selectOption('character');
 await page.getByRole('button', { name: '创建' }).click();
@@ -84,10 +97,12 @@ await page.locator('#profile-personality').fill('克制、记仇。');
 await page.screenshot({ path: SHOTS + '03-entity-detail.png' });
 await page.getByRole('button', { name: '返回' }).click();
 
+await page.getByRole('button', { name: /新设定/ }).click();
 await page.locator('#new-entity-name').fill('某地点');
 await page.locator('#new-entity-type').selectOption('place');
 await page.getByRole('button', { name: '创建' }).click();
 await page.getByRole('button', { name: '返回' }).click();
+assert((await page.locator('#view').evaluate((node) => node.scrollTop)) === 0, 'detail back resets scroll');
 await page.locator('.list-item', { hasText: '某人物' }).first().click();
 assert((await page.getByRole('button', { name: '添加关系' }).count()) === 1, 'relation add button uses icon label');
 await page.getByRole('button', { name: '返回' }).click();
@@ -98,11 +113,10 @@ await openRoom(page, '关系会客厅');
 const names = await page.locator('#new-rel-from option').allTextContents();
 assert(names.includes('某人物') && names.includes('某地点'), 'relation targets available');
 const fromValue = await page.locator('#new-rel-from option', { hasText: '某人物' }).getAttribute('value');
-const toValue = await page.locator('#new-rel-to option', { hasText: '某地点' }).getAttribute('value');
 await page.locator('#new-rel-from').selectOption(fromValue);
-await page.locator('#new-rel-to').selectOption(toValue);
+await page.locator('.target-option', { hasText: '某地点' }).getByRole('checkbox').check();
 await page.locator('#new-rel-kind').selectOption('居住于');
-await page.getByRole('button', { name: '添加', exact: true }).click();
+await page.getByRole('button', { name: '批量添加', exact: true }).click();
 await page.waitForTimeout(150);
 assert((await page.locator('.card').first().textContent()).includes('某人物 → 某地点'), 'relation row');
 await page.screenshot({ path: SHOTS + '05-relations.png' });
@@ -113,7 +127,7 @@ page.once('dialog', (dialog) => dialog.accept('契约'));
 await page.getByRole('button', { name: '自定义关系类型' }).click();
 await page.waitForTimeout(100);
 assert((await page.locator('#new-rel-kind').inputValue()) === '契约', 'custom kind selected');
-await page.getByRole('button', { name: '添加', exact: true }).click();
+await page.getByRole('button', { name: '批量添加', exact: true }).click();
 await page.waitForTimeout(150);
 assert((await page.locator('#view').innerText()).includes('契约'), 'custom relation created');
 
@@ -160,6 +174,46 @@ assert(Boolean(stored[target.id]), 'positions persisted');
 // list toggle still works
 await page.getByRole('button', { name: '列表' }).click();
 assert((await page.locator('.card').first().textContent()).includes('某人物 → 某地点'), 'list toggle');
+
+// batch organization members + secondary filters
+await openRoom(page, '设定档案馆');
+for (const [name, type] of [['某组织', 'organization'], ['某同伴', 'character'], ['另一同伴', 'character']]) {
+  await page.getByRole('button', { name: /新设定/ }).click();
+  await page.locator('#new-entity-name').fill(name);
+  await page.locator('#new-entity-type').selectOption(type);
+  await page.getByRole('button', { name: '创建' }).click();
+  await page.getByRole('button', { name: '返回' }).click();
+}
+
+await openRoom(page, '关系会客厅');
+const beforeBatch = JSON.parse(await page.evaluate(() => localStorage.getItem('muse-loom/pwa/v1')));
+await page.locator('#relation-source-query').fill('某组织');
+const organizationId = await page.locator('#new-rel-from option', { hasText: '某组织' }).getAttribute('value');
+await page.locator('#new-rel-from').selectOption(organizationId);
+await page.locator('#relation-target-type').selectOption('character');
+await page.locator('.target-option', { hasText: '某人物' }).getByRole('checkbox').check();
+await page.locator('.target-option', { hasText: '某同伴' }).getByRole('checkbox').check();
+await page.locator('.target-option', { hasText: '另一同伴' }).getByRole('checkbox').check();
+await page.locator('#new-rel-kind').selectOption('成员');
+await page.getByRole('button', { name: '批量添加', exact: true }).click();
+await page.waitForTimeout(200);
+const afterBatch = JSON.parse(await page.evaluate(() => localStorage.getItem('muse-loom/pwa/v1')));
+assert(afterBatch.relations.length >= beforeBatch.relations.length + 3, 'batch adds multiple organization member relations');
+assert(afterBatch.relations.some((relation) => relation.id === beforeBatch.relations[0].id && relation.kind === beforeBatch.relations[0].kind), 'batch keeps historical relations unchanged');
+assert((await page.locator('#view').innerText()).includes('某组织 → 某同伴'), 'batch relation rows rendered');
+
+await page.locator('#relation-target-organization').selectOption(organizationId);
+assert((await page.locator('.target-option', { hasText: '某地点' }).count()) === 0, 'organization filter excludes unrelated entity');
+assert((await page.locator('.target-option', { hasText: '某同伴' }).count()) === 1, 'organization filter keeps linked entity');
+await page.locator('#relation-target-query').fill('另一同伴');
+assert((await page.locator('.target-option').count()) === 1, 'second-level search narrows organization candidates');
+
+await openRoom(page, '设定档案馆');
+await page.locator('.list-item', { hasText: '某人物' }).first().click();
+await page.locator('#entity-relation-organization').selectOption(organizationId);
+assert((await page.locator('.target-option', { hasText: '某同伴' }).count()) === 1, 'entity detail supports organization filter');
+assert((await page.locator('.target-option', { hasText: '某地点' }).count()) === 0, 'entity detail filter excludes unrelated entity');
+await page.getByRole('button', { name: '返回' }).click();
 
 // timeline
 await openRoom(page, '编年长廊');
@@ -213,18 +267,47 @@ assert((await page.locator('#doc-context').innerText()).includes('某事件'), '
 await page.getByRole('button', { name: '关闭上下文' }).click();
 assert((await page.locator('#doc-context').count()) === 0, 'context closes');
 
-// update check
+// JSON export + update check
+let mockVersion = '9.9.9';
 await page.route('**/version.json*', (route) =>
   route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: JSON.stringify({ version: '9.9.9', notes: '测试更新', android: 'https://example.test/a.apk', page: 'https://example.test/' }),
+    body: JSON.stringify({
+      version: mockVersion,
+      notes: '测试更新',
+      android: 'https://example.test/a.apk',
+      windows: 'https://example.test/setup.exe',
+      linux: 'https://example.test/update.AppImage',
+      page: 'https://example.test/',
+    }),
   }),
 );
-await page.getByRole('button', { name: '设置' }).click();
+await context.route('https://example.test/**', (route) => route.fulfill({ status: 200, body: 'ok' }));
+await openSettings(page);
+const downloadPromise = page.waitForEvent('download');
+await page.getByRole('button', { name: '导出 JSON', exact: true }).click();
+const download = await downloadPromise;
+assert(download.suggestedFilename().endsWith('.json'), 'JSON export starts a download');
+const exportedJson = JSON.parse(await readFile(await download.path(), 'utf8'));
+assert(exportedJson.docs.some((doc) => doc.title === '示例文档'), 'downloaded JSON contains documents');
+assert(exportedJson.relations.some((relation) => relation.id === beforeBatch.relations[0].id), 'downloaded JSON contains historical relations');
+
+const storageBeforeUpdate = await page.evaluate(() => localStorage.getItem('muse-loom/pwa/v1'));
 await page.getByRole('button', { name: '检查更新' }).click();
 await page.waitForTimeout(300);
 assert((await page.locator('.update-box').innerText()).includes('9.9.9'), 'update check finds newer version');
+const popupPromise = context.waitForEvent('page');
+await page.getByRole('button', { name: '下载更新' }).click();
+const popup = await popupPromise;
+await popup.waitForLoadState('domcontentloaded');
+assert(popup.url() === 'https://example.test/update.AppImage', 'update button opens platform download URL');
+assert((await page.evaluate(() => localStorage.getItem('muse-loom/pwa/v1'))) === storageBeforeUpdate, 'update check does not alter local data');
+mockVersion = '0.4.3';
+await page.getByRole('button', { name: '检查更新' }).click();
+await page.waitForTimeout(300);
+assert((await page.locator('.update-box').count()) === 0, 'latest version clears stale update prompt');
+await popup.close();
 
 // persistence across reload
 await page.reload({ waitUntil: 'networkidle' });
@@ -235,7 +318,7 @@ assert(raw.includes('某事件'), 'localStorage contains event');
 
 // folders
 await openRoom(page, '中央书厅');
-await page.getByRole('button', { name: '＋', exact: true }).click();
+await page.getByRole('button', { name: '新建文件夹' }).click();
 await page.locator('#new-folder-name').fill('世界观');
 await page.getByRole('button', { name: '创建' }).first().click();
 await page.waitForTimeout(150);
@@ -260,7 +343,7 @@ assert((await page.getByText('设定草稿').count()) === 1, 'doc visible under 
 await page.locator('.card', { hasText: '设定草稿' }).click();
 await page.getByRole('button', { name: '删除' }).click();
 await page.waitForTimeout(120);
-await page.locator('button[title="回收站"]').click();
+await openTrash(page);
 assert((await page.locator('.card').first().textContent()).includes('设定草稿'), 'doc in trash');
 await page.screenshot({ path: SHOTS + '09-trash.png' });
 await page.getByRole('button', { name: '恢复' }).click();
@@ -277,7 +360,7 @@ await page.locator('.chip', { hasText: '未分类' }).click();
 assert((await page.getByText('设定草稿').count()) === 1, 'doc falls back to 未分类');
 
 // clear trash
-await page.locator('button[title="回收站"]').click();
+await openTrash(page);
 await page.getByRole('button', { name: '清空回收站' }).click();
 await page.waitForTimeout(300);
 await page.getByRole('button', { name: '再点一次确认清空' }).click();
@@ -305,6 +388,56 @@ await darkPage.screenshot({ path: SHOTS + '07-dark.png' });
 const bg = await darkPage.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
 assert(bg === '#14161a', 'dark tokens applied');
 await darkContext.close();
+
+// desktop workbench
+const desktopContext = await browser.newContext({
+  viewport: { width: 1100, height: 760 },
+  deviceScaleFactor: 1,
+  serviceWorkers: 'block',
+  locale: 'zh-CN',
+});
+const desktopPage = await desktopContext.newPage();
+await desktopPage.addInitScript(() => localStorage.setItem('muse-loom/onboarding/v1', '1'));
+const desktopErrors = [];
+desktopPage.on('pageerror', (error) => desktopErrors.push(String(error)));
+await desktopPage.goto(PAGE_URL, { waitUntil: 'networkidle' });
+assert(await desktopPage.locator('#side-nav').isVisible(), 'desktop side navigation visible');
+assert(!(await desktopPage.locator('#tabs').isVisible()), 'bottom tabs hidden on desktop');
+assert(!(await desktopPage.locator('#more-menu-button').isVisible()), 'mobile menu hidden on desktop');
+await desktopPage.locator('#side-nav').getByRole('button', { name: '设置', exact: true }).click();
+assert((await desktopPage.locator('#side-nav').getByRole('button', { name: '设置', exact: true }).getAttribute('aria-current')) === 'page', 'desktop settings nav is active');
+assert((await desktopPage.locator('#view').innerText()).includes('展开账户与云端'), 'settings advanced section collapsed by default');
+const desktopOverflow = await desktopPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+assert(!desktopOverflow, 'desktop has no horizontal overflow');
+await desktopPage.screenshot({ path: SHOTS + '17-desktop-settings.png' });
+await desktopPage.locator('#side-nav').getByRole('button', { name: '写作', exact: true }).click();
+await desktopPage.getByRole('button', { name: /新文档/ }).click();
+assert(await desktopPage.locator('.book-page.left').isVisible(), 'desktop book left page visible');
+assert(await desktopPage.locator('.book-page.right').isVisible(), 'desktop book right page visible');
+assert(await desktopPage.locator('.book-controls').isVisible(), 'desktop book pagination visible');
+assert((await desktopPage.locator('.book-controls').innerText()).includes('第 1 / 1 页'), 'desktop book pagination has real page counts: ' + (await desktopPage.locator('.book-controls').innerText()));
+await desktopPage.locator('#doc-title').fill('桌面双页');
+await desktopPage.locator('#doc-body').fill('左侧预览，右侧编辑。');
+assert((await desktopPage.locator('#doc-stats').innerText()).includes('10 字'), 'desktop editor saves character count: ' + (await desktopPage.locator('#doc-stats').innerText()));
+await desktopPage.screenshot({ path: SHOTS + '19-desktop-editor.png' });
+assert(desktopErrors.length === 0, 'no desktop page errors: ' + desktopErrors.join(' | '));
+await desktopContext.close();
+
+// tablet breakpoint retains the mobile navigation
+const tabletContext = await browser.newContext({
+  viewport: { width: 768, height: 900 },
+  deviceScaleFactor: 1,
+  serviceWorkers: 'block',
+  locale: 'zh-CN',
+});
+const tabletPage = await tabletContext.newPage();
+await tabletPage.addInitScript(() => localStorage.setItem('muse-loom/onboarding/v1', '1'));
+await tabletPage.goto(PAGE_URL, { waitUntil: 'networkidle' });
+assert(!(await tabletPage.locator('#side-nav').isVisible()), 'tablet side navigation hidden');
+assert(await tabletPage.locator('#tabs').isVisible(), 'tablet bottom navigation visible');
+assert(!(await tabletPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), 'tablet has no horizontal overflow');
+await tabletPage.screenshot({ path: SHOTS + '20-tablet.png' });
+await tabletContext.close();
 
 assert(errors.length === 0, 'no page errors, got: ' + errors.join(' | '));
 const external = requests.filter((url) => !url.startsWith(PAGE_URL) && !url.startsWith('data:') && !url.startsWith('blob:'));

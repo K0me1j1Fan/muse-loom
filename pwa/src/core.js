@@ -53,6 +53,41 @@ export function relationKindAllowed(data, typeA, typeB, kind) {
   return relationKindsFor(data, typeA, typeB).includes(kind);
 }
 
+/** Add one relation per target while preserving every existing relation record. */
+export function addRelations(data, from, targetIds, kind) {
+  const next = clone(data);
+  const fromEntity = alive(next.entities).find((entity) => entity.id === from);
+  const finalKind = kind || '关联';
+  if (!fromEntity) return { data: next, added: 0 };
+  const seen = new Set(
+    alive(next.relations).map((rel) =>
+      rel.kind + ':' + [rel.from, rel.to].sort().join(':'),
+    ),
+  );
+  let added = 0;
+  for (const id of targetIds || []) {
+    if (!id || id === from) continue;
+    const target = alive(next.entities).find((entity) => entity.id === id);
+    if (!target || !relationKindAllowed(next, fromEntity.type, target.type, finalKind)) continue;
+    const key = finalKind + ':' + [from, id].sort().join(':');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    next.relations.push({
+      id: uid('rel'),
+      from,
+      to: id,
+      kind: finalKind,
+      direction: 'bidirectional',
+      strength: 0.5,
+      timelineId: null,
+      evidence: { quote: '' },
+      createdAt: nowIso(),
+    });
+    added += 1;
+  }
+  return { data: next, added };
+}
+
 export const PROFILE_FIELDS = {
   character: [
     ['appearance', '外貌'],

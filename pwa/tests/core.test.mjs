@@ -15,6 +15,7 @@ import {
   worldState,
   sortedEvents,
   exportMarkdownFiles,
+  exportAsJson,
   validateImport,
   migrate,
   purgeTrash,
@@ -32,6 +33,7 @@ import {
   relationKindsFor,
   relationPairKey,
   relationKindAllowed,
+  addRelations,
   shiftWorldTime,
 } from '../src/core.js';
 
@@ -297,4 +299,43 @@ test('migrate adds relationKinds without touching existing relations', () => {
   const migrated = migrate({ entities: [], docs: [], relations: [{ id: 'r1', from: 'a', to: 'b', kind: '旧关系' }] });
   assert.deepEqual(migrated.relationKinds, {});
   assert.equal(migrated.relations[0].kind, '旧关系');
+});
+
+test('addRelations adds valid unique links without mutating history', () => {
+  const data = sample();
+  data.entities.push(
+    { id: 'ent_e', type: 'organization', name: '某组织', attributes: {}, scope: { level: 'world' } },
+    { id: 'ent_f', type: 'organization', name: '另一组织', attributes: {}, scope: { level: 'world' } },
+  );
+  const before = JSON.parse(JSON.stringify(data));
+  const first = addRelations(data, 'ent_e', ['ent_a', 'ent_f', 'ent_e'], '成员');
+  assert.equal(first.added, 1, 'relation matrix rejects organization → organization member links');
+  assert.equal(first.data.relations.length, 2);
+  assert.deepEqual(data.relations, before.relations, 'input is not mutated');
+  assert.equal(first.data.relations.find((relation) => relation.id === 'rel_1').kind, '居住于');
+
+  const second = addRelations(first.data, 'ent_e', ['ent_a'], '成员');
+  assert.equal(second.added, 0, 'duplicates are skipped');
+  assert.equal(second.data.relations.length, 2);
+});
+
+test('legacy relation fields and tombstones survive JSON export/import', () => {
+  const legacyRelation = {
+    id: 'rel_legacy',
+    from: 'ent_a',
+    to: 'ent_b',
+    kind: '旧关系',
+    strength: 0.7,
+    legacyNote: '保留我',
+    deletedAt: '2026-11-01T00:00:00.000Z',
+  };
+  const migrated = migrate({
+    schemaVersion: 1,
+    docs: [],
+    entities: [{ id: 'ent_a', name: '甲', type: 'character' }],
+    relations: [legacyRelation],
+  });
+  const imported = validateImport(JSON.parse(exportAsJson(migrated)));
+  assert.equal(imported.ok, true);
+  assert.deepEqual(imported.data.relations[0], legacyRelation);
 });

@@ -1,5 +1,6 @@
 import { launchBrowser } from './pw.mjs';
 import { spawn } from 'node:child_process';
+import { openSettings } from './nav.mjs';
 
 const ROOT = new URL('../', import.meta.url).pathname;
 const PORT = 4181;
@@ -31,7 +32,8 @@ try {
   await page.reload({ waitUntil: 'networkidle' });
   assert((await page.locator('.onboarding').count()) === 0, 'onboarding does not repeat');
 
-  await page.getByRole('button', { name: '设置' }).click();
+  await openSettings(page);
+  await page.getByRole('button', { name: '展开账户与云端' }).click();
   await page.getByRole('button', { name: '登录 / 注册' }).click();
   assert((await page.locator('.sheet').innerText()).includes('服务器地址'), 'account sheet explains server setup');
   await page.getByRole('button', { name: '关闭' }).click();
