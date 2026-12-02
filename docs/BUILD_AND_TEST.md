@@ -63,7 +63,7 @@ ELECTRON_MIRROR=https://cdn.npmmirror.com/binaries/electron/ \
 /home/k0me1j1fan/dsh_plugin/electron-build/node_modules/.bin/electron-packager \
   ./electron MuseLoom --platform=linux --arch=x64 \
   --electron-version=31.7.7 --out=../dist-electron \
-  --overwrite --app-version=0.4.3
+  --overwrite --app-version=0.4.4
 ```
 
 再组 deb（`/opt/muse-loom` + `/usr/bin/muse-loom` 包装 + desktop + 图标）：
@@ -80,10 +80,10 @@ AppImage：把 `MuseLoom-linux-x64` 放进 `AppDir/opt/museloom`，写 `AppRun`�
 
 ```bash
 electron-packager ./electron MuseLoom --platform=win32 --arch=x64 \
-  --electron-version=31.7.7 --out=../dist-electron --overwrite --app-version=0.4.3
+  --electron-version=31.7.7 --out=../dist-electron --overwrite --app-version=0.4.4
 ```
 
-NSIS 脚本在 `/home/k0me1j1fan/dsh_plugin/.pack/museloom.nsi`，用 `makensis` 生成 `MuseLoom-Setup-0.4.3.exe`。安装器未签名，Windows SmartScreen 会提示。
+NSIS 脚本用 `makensis` 生成 `MuseLoom-Setup-0.4.4.exe`。安装器未签名，Windows SmartScreen 会提示。
 
 ## 5. Android
 
@@ -109,8 +109,15 @@ cd app/pwa && npm test
 # Android
 apksigner verify --print-certs <apk>
 # Linux
-sudo dpkg -i releases/0.4.3/muse-loom_0.4.3_amd64.deb
+sudo dpkg -i releases/0.4.4/muse-loom_0.4.4_amd64.deb
 muse-loom
+```
+
+历史数据继承可用真实旧版与新包验证：
+
+```bash
+cd app/pwa
+npm run test:electron-history
 ```
 
 Electron 可用 Xvfb + CDP 做启动验证；历史上使用 `/home/k0me1j1fan/dsh_plugin/.debug/verify-installed.mjs`，不在交接包内。

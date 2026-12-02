@@ -8,6 +8,7 @@ const ROOT = new URL('../', import.meta.url).pathname;
 const PORT = 4174;
 const PAGE_URL = process.env.PWA_URL || 'http://127.0.0.1:' + PORT + '/';
 const SHOTS = new URL('./shots/', import.meta.url).pathname;
+const PACKAGE_VERSION = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version;
 mkdirSync(SHOTS, { recursive: true });
 
 function assert(condition, message) {
@@ -303,7 +304,7 @@ const popup = await popupPromise;
 await popup.waitForLoadState('domcontentloaded');
 assert(popup.url() === 'https://example.test/update.AppImage', 'update button opens platform download URL');
 assert((await page.evaluate(() => localStorage.getItem('muse-loom/pwa/v1'))) === storageBeforeUpdate, 'update check does not alter local data');
-mockVersion = '0.4.3';
+mockVersion = PACKAGE_VERSION;
 await page.getByRole('button', { name: '检查更新' }).click();
 await page.waitForTimeout(300);
 assert((await page.locator('.update-box').count()) === 0, 'latest version clears stale update prompt');

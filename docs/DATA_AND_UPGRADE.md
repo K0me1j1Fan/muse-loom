@@ -5,8 +5,8 @@
 | 平台 | 位置 |
 |---|---|
 | PWA / 浏览器 | `localStorage["muse-loom/pwa/v1"]` |
-| Linux Electron | `~/.config/muse-loom` |
-| Windows Electron | `%APPDATA%\muse-loom` |
+| Linux Electron | `~/.config/MuseLoom` |
+| Windows Electron | `%APPDATA%\MuseLoom` |
 | Android | 应用 WebView 的 localStorage（同一包名、同一签名才保留） |
 | 应用内导出 | 顶栏「导出」得到项目 JSON；「导入」恢复 |
 
@@ -35,8 +35,8 @@ PWA 其它键：
 
 ### Linux / Windows Electron
 
-- Linux：`~/.config/muse-loom` 独立于安装目录；
-- Windows：`%APPDATA%\muse-loom`；
+- Linux：`~/.config/MuseLoom` 独立于安装目录；
+- Windows：`%APPDATA%\MuseLoom`；
 - 覆盖安装 / 替换程序不会清数据；
 - 不要删除配置目录。
 
@@ -58,11 +58,11 @@ app/android/keystore/debug.keystore
 
 未来构建复用该密钥，0.4.3 → 后续版本可正常覆盖升级。该文件必须备份，且不要公开。
 
-#### 0.4.2 用户升级到 0.4.3 的唯一无损路径
+#### 签名不同版本的无损升级路径
 
 1. 在旧版中「导出」项目 JSON；
 2. 卸载旧版；
-3. 安装 0.4.3；
+3. 安装新版；
 4. 「导入」JSON。
 
 没有旧私钥，无法生成与 0.4.2 同签名的 0.4.3。不要尝试伪造。

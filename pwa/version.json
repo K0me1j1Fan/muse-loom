@@ -1,8 +1,8 @@
 {
-  "version": "0.4.3",
-  "notes": "回退四栏底部导航与写作首页；统一通用占位提示，移除具体示例名",
+  "version": "0.4.4",
+  "notes": "重做移动与桌面工作台；支持批量关系和二级检索；修复 JSON 导出与版本更新",
   "page": "https://k0me1j1fan.github.io/muse-loom/",
-  "android": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.3/MuseLoom-android-0.4.3.apk",
-  "windows": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.3/MuseLoom-Setup-0.4.3.exe",
-  "linux": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.3/MuseLoom-0.4.3-x86_64.AppImage"
+  "android": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.4/MuseLoom-android-0.4.4.apk",
+  "windows": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.4/MuseLoom-Setup-0.4.4.exe",
+  "linux": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.4/MuseLoom-0.4.4-x86_64.AppImage"
 }

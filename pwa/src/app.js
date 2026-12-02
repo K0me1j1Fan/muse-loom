@@ -47,7 +47,7 @@ import { vaultSupported, pickVault, writeFiles, readVault } from './vault.js';
 const STORAGE_KEY = 'muse-loom/pwa/v1';
 let savedPositions = loadPositions(window.localStorage);
 let savedView = loadView(window.localStorage);
-const APP_VERSION = '0.4.3-pwa';
+const APP_VERSION = '0.4.4-pwa';
 let installPrompt = null;
 
 const THEME_KEY = 'muse-loom/pwa/theme';
