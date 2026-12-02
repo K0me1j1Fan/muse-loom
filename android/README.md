@@ -6,7 +6,7 @@
 - Activity：`app.museloom.MainActivity`
 - minSdk 23 / targetSdk 34
 - 签名密钥：`keystore/debug.keystore`（**不要删除/重建**）
-- 当前版本：0.4.5，versionCode 15
+- 当前版本：0.4.6，versionCode 16
 
 ## 构建
 
@@ -23,4 +23,4 @@ cp ../pwa/dist/MuseLoom.html assets/index.html
 
 ## 升级注意
 
-0.4.3、0.4.4、0.4.5 使用同一签名，可以覆盖升级。更早版本签名不同，升级前必须先从旧版导出 JSON。新版支持系统文件选择器“导出 JSON / 从文件恢复”，详见 `../../docs/DATA_AND_UPGRADE.md`。
+0.4.3–0.4.6 使用同一签名，可以覆盖升级。更早版本签名不同，升级前必须先从旧版导出 JSON。新版支持系统文件选择器“导出 JSON / 从文件恢复”，详见 `../../docs/DATA_AND_UPGRADE.md`。

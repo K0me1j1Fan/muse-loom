@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  TYPES,
   emptyData,
   alive,
   scopeOf,
@@ -34,6 +35,7 @@ import {
   relationPairKey,
   relationKindAllowed,
   addRelations,
+  addRelationAssignments,
   shiftWorldTime,
 } from '../src/core.js';
 
@@ -285,14 +287,30 @@ test('entitiesInText finds names and aliases', () => {
 
 test('relation kinds are scoped by entity type pair and support custom kinds', () => {
   const data = sample();
+  assert.equal(TYPES.character.label, '角色');
   assert.equal(relationPairKey('item', 'character'), 'character:item');
   const characterItem = relationKindsFor(data, 'character', 'item');
   assert.ok(characterItem.includes('持有'));
+  assert.ok(characterItem.includes('隶属') === false);
+  assert.ok(relationKindsFor(data, 'organization', 'character').includes('隶属'));
   assert.equal(characterItem.includes('师徒'), false);
   assert.equal(relationKindAllowed(data, 'character', 'character', '师徒'), true);
   assert.equal(relationKindAllowed(data, 'character', 'item', '师徒'), false);
   data.relationKinds['character:item'] = ['契约'];
   assert.ok(relationKindsFor(data, 'item', 'character').includes('契约'));
+});
+
+test('addRelationAssignments preserves a different kind per child', () => {
+  const data = sample();
+  data.entities.push({ id: 'ent_org', type: 'organization', name: '某组织', attributes: {}, scope: { level: 'world' } });
+  const result = addRelationAssignments(data, 'ent_a', [
+    { to: 'ent_c', kind: '持有' },
+    { to: 'ent_org', kind: '隶属' },
+  ]);
+  assert.equal(result.added, 2);
+  assert.equal(result.data.relations.find((relation) => relation.to === 'ent_c').kind, '持有');
+  assert.equal(result.data.relations.find((relation) => relation.to === 'ent_org').kind, '隶属');
+  assert.equal(data.relations.length, 1, 'input history is not mutated');
 });
 
 test('migrate adds relationKinds without touching existing relations', () => {

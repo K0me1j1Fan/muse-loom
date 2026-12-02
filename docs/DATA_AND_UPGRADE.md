@@ -10,6 +10,8 @@
 | Android | 应用 WebView 的 localStorage（同一包名、同一签名才保留） |
 | 应用内导出 | 设置 →「导出 JSON」保存项目文件；「从文件恢复」导入 |
 
+实体类型显示名称已由“人物”改为“角色”，底层数据仍使用 `type: "character"`，不需要迁移，也不会改变历史记录。
+
 PWA 其它键：
 
 - 主题：`muse-loom/pwa/theme`（`system / light / dark`）
@@ -40,6 +42,18 @@ PWA 其它键：
 - 覆盖安装 / 替换程序不会清数据；
 - 不要删除配置目录。
 
+#### Windows 0.3.7 升级到 0.4.6
+
+0.3.7 与 0.4.6 的桌面应用都使用 `productName: MuseLoom`，数据目录均为 `%APPDATA%\MuseLoom`。升级方法：
+
+1. 关闭 0.3.7；
+2. 建议先在 0.3.7 中导出 JSON，并备份 `%APPDATA%\MuseLoom`；
+3. 直接运行 `MuseLoom-Setup-0.4.6.exe`，安装到原目录，不要先卸载；
+4. 启动 0.4.6，检查文档、设定、关系和编年；
+5. 若升级失败，保留旧数据目录并回退安装 0.3.7。
+
+不要删除 `%APPDATA%\MuseLoom`。卸载程序只清理安装目录，不清理该数据目录。
+
 ### Android（重要）
 
 Android 更新能否保留数据取决于 **包名 + 签名**：
@@ -47,7 +61,7 @@ Android 更新能否保留数据取决于 **包名 + 签名**：
 - 包名：`app.museloom.android`
 - 0.4.2 证书 SHA-256：`921cf5bbd1115b65c6c623979774388747c1e065a0c4f6c6677ab86afd955f0c`
 - 0.4.3 证书 SHA-256：`dc522b69ac9c9ff3c6d36b11ca576a6a2f199405e6d7dcfe2b0c1b1f96fd3981`
-- 0.4.4 / 0.4.5 证书 SHA-256：同上
+- 0.4.4 / 0.4.5 / 0.4.6 证书 SHA-256：同上
 
 旧构建每次 `rm -rf build` 时把 `debug.keystore` 一起删掉，导致 0.4.2 → 0.4.3 签名不同，**不能覆盖安装**。卸载会清 localStorage。
 

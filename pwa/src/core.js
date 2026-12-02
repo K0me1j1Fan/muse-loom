@@ -4,7 +4,7 @@
  */
 
 export const TYPES = {
-  character: { label: '人物', color: '#B4791F' },
+  character: { label: '角色', color: '#B4791F' },
   place: { label: '地点', color: '#2F6FA8' },
   item: { label: '物品', color: '#8B4FA8' },
   organization: { label: '组织', color: '#2E7D5B' },
@@ -21,7 +21,7 @@ export const RELATION_MATRIX = {
   'character:character': ['亲属', '师徒', '朋友', '敌对', '恋人', '同事', '主仆'],
   'character:item': ['持有', '使用', '打造', '遗失', '觊觎'],
   'character:place': ['居住于', '出生地', '常去', '守护', '毁坏'],
-  'character:organization': ['成员', '领袖', '叛徒', '雇佣'],
+  'character:organization': ['隶属', '成员', '领袖', '叛徒', '雇佣'],
   'character:concept': ['信仰', '践行', '象征'],
   'concept:concept': ['相关', '因果', '对立'],
   'concept:item': ['象征', '源于'],
@@ -54,10 +54,9 @@ export function relationKindAllowed(data, typeA, typeB, kind) {
 }
 
 /** Add one relation per target while preserving every existing relation record. */
-export function addRelations(data, from, targetIds, kind) {
+export function addRelationAssignments(data, from, assignments) {
   const next = clone(data);
   const fromEntity = alive(next.entities).find((entity) => entity.id === from);
-  const finalKind = kind || '关联';
   if (!fromEntity) return { data: next, added: 0 };
   const seen = new Set(
     alive(next.relations).map((rel) =>
@@ -65,7 +64,9 @@ export function addRelations(data, from, targetIds, kind) {
     ),
   );
   let added = 0;
-  for (const id of targetIds || []) {
+  for (const assignment of assignments || []) {
+    const id = assignment && (assignment.to || assignment.id);
+    const finalKind = (assignment && assignment.kind) || '关联';
     if (!id || id === from) continue;
     const target = alive(next.entities).find((entity) => entity.id === id);
     if (!target || !relationKindAllowed(next, fromEntity.type, target.type, finalKind)) continue;
@@ -86,6 +87,14 @@ export function addRelations(data, from, targetIds, kind) {
     added += 1;
   }
   return { data: next, added };
+}
+
+export function addRelations(data, from, targetIds, kind) {
+  return addRelationAssignments(
+    data,
+    from,
+    (targetIds || []).map((to) => ({ to, kind: kind || '关联' })),
+  );
 }
 
 export const PROFILE_FIELDS = {

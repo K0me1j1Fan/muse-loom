@@ -63,7 +63,7 @@ ELECTRON_MIRROR=https://cdn.npmmirror.com/binaries/electron/ \
 /home/k0me1j1fan/dsh_plugin/electron-build/node_modules/.bin/electron-packager \
   ./electron MuseLoom --platform=linux --arch=x64 \
   --electron-version=31.7.7 --out=../dist-electron \
-  --overwrite --app-version=0.4.5
+  --overwrite --app-version=0.4.6
 ```
 
 再组 deb（`/opt/muse-loom` + `/usr/bin/muse-loom` 包装 + desktop + 图标）：
@@ -80,10 +80,10 @@ AppImage：把 `MuseLoom-linux-x64` 放进 `AppDir/opt/museloom`，写 `AppRun`�
 
 ```bash
 electron-packager ./electron MuseLoom --platform=win32 --arch=x64 \
-  --electron-version=31.7.7 --out=../dist-electron --overwrite --app-version=0.4.5
+  --electron-version=31.7.7 --out=../dist-electron --overwrite --app-version=0.4.6
 ```
 
-NSIS 脚本用 `makensis` 生成 `MuseLoom-Setup-0.4.5.exe`。安装器未签名，Windows SmartScreen 会提示。
+NSIS 脚本用 `makensis` 生成 `MuseLoom-Setup-0.4.6.exe`。安装器未签名，Windows SmartScreen 会提示。
 
 ## 5. Android
 
@@ -109,7 +109,7 @@ cd app/pwa && npm test
 # Android
 apksigner verify --print-certs <apk>
 # Linux
-sudo dpkg -i releases/0.4.5/muse-loom_0.4.5_amd64.deb
+sudo dpkg -i releases/0.4.6/muse-loom_0.4.6_amd64.deb
 muse-loom
 ```
 

@@ -5,6 +5,7 @@ import {
   relationKindsFor,
   relationPairKey,
   addRelations,
+  addRelationAssignments,
   PROFILE_FIELDS,
   uid,
   nowIso,
@@ -47,7 +48,7 @@ import { vaultSupported, pickVault, writeFiles, readVault } from './vault.js';
 const STORAGE_KEY = 'muse-loom/pwa/v1';
 let savedPositions = loadPositions(window.localStorage);
 let savedView = loadView(window.localStorage);
-const APP_VERSION = '0.4.5-pwa';
+const APP_VERSION = '0.4.6-pwa';
 let installPrompt = null;
 
 const THEME_KEY = 'muse-loom/pwa/theme';
@@ -147,6 +148,8 @@ const state = {
   relationTargetType: 'all',
   relationTargetOrganization: 'all',
   relationTargetIds: [],
+  relationParentId: null,
+  relationKindsByTarget: {},
   entityRelationQuery: '',
   entityRelationType: 'all',
   entityRelationOrganization: 'all',
@@ -637,6 +640,28 @@ function createRelationBatch(from, targets, kind) {
   render();
 }
 
+function createRelationDrafts(from, targetIds, kindsByTarget) {
+  if (!from) {
+    toast('先选择父实体');
+    return;
+  }
+  if (!targetIds.length) {
+    toast('至少选择一个子实体');
+    return;
+  }
+  const result = addRelationAssignments(
+    state.data,
+    from,
+    targetIds.map((to) => ({ to, kind: kindsByTarget[to] })),
+  );
+  state.data = result.data;
+  saveData();
+  toast(result.added ? '已建立 ' + result.added + ' 条关系' : '没有可新增的关系（可能已存在或类型不匹配）');
+  state.relationTargetIds = [];
+  state.relationKindsByTarget = {};
+  render();
+}
+
 function linkedToOrganization(entityId, organizationId) {
   return relationsOf(state.data, entityId).some((relation) => {
     const otherId = relation.from === entityId ? relation.to : relation.from;
@@ -659,6 +684,11 @@ function commonRelationKinds(fromType, targetIds) {
   return targets
     .map((target) => relationKindsFor(state.data, fromType, target.type))
     .reduce((common, kinds) => common.filter((kind) => kinds.indexOf(kind) >= 0));
+}
+
+function defaultRelationKind(fromType, toType) {
+  const kinds = relationKindsFor(state.data, fromType, toType);
+  return kinds.indexOf('隶属') >= 0 ? '隶属' : kinds[0] || '关联';
 }
 
 function relationTargetPicker(candidates, selectedIds, onToggle) {
@@ -906,7 +936,7 @@ function renderOnboarding() {
     {
       title: '欢迎来到织灵',
       body: [
-        '把灵感、人物、地点、关系和编年放进同一个世界。',
+        '把灵感、角色、地点、关系和编年放进同一个世界。',
         '四件事：写作、设定、关系图、时间线。',
       ],
     },
@@ -919,7 +949,7 @@ function renderOnboarding() {
     },
     {
       title: '从第一块拼图开始',
-      body: ['先建一篇文档，或者先建一个人物。之后随时能补。'],
+      body: ['先建一篇文档，或者先建一个角色。之后随时能补。'],
     },
   ];
   const step = steps[state.onboardStep];
@@ -963,7 +993,7 @@ function renderOnboarding() {
         ),
         last
           ? el('div', { class: 'onboarding-extra' },
-              el('button', { class: 'btn', type: 'button', onclick: () => finishOnboarding('entity') }, '先建一个人物'),
+              el('button', { class: 'btn', type: 'button', onclick: () => finishOnboarding('entity') }, '先建一个角色'),
             )
           : null,
       ),
@@ -980,7 +1010,7 @@ function shareSummary() {
     '# ' + name,
     '',
     '文档 ' + alive(data.docs).length + ' 篇 · 设定 ' + entities.length + ' 个 · 关系 ' + alive(data.relations).length + ' 条 · 事件 ' + alive(data.events).length + ' 个',
-    characters.length ? '人物：' + characters.slice(0, 12).join('、') : '',
+    characters.length ? '角色：' + characters.slice(0, 12).join('、') : '',
     '',
     '来自织灵 MuseLoom（本地写作台）',
   ].filter((line) => line !== '').join('\n');
@@ -1509,7 +1539,7 @@ function renderWrite() {
             el('p', {}, (item.body || '').replace(/\s/g, '').length + ' 字 · ' + (item.status === 'final' ? '定稿' : '草稿')),
           ),
         ))
-      : el('div', { class: 'empty' }, el('b', {}, '还没有文档'), el('p', {}, '写下第一段。人物与地点可以稍后在「设定」里补。')),
+      : el('div', { class: 'empty' }, el('b', {}, '还没有文档'), el('p', {}, '写下第一段。角色与地点可以稍后在「设定」里补。')),
   ];
 }
 
@@ -1883,7 +1913,7 @@ function renderCodex() {
     if (entity) return renderEntity(entity);
   }
 
-  const filters = [['all', '全部'], ['character', '人物'], ['item', '物品'], ['place', '地点'], ['organization', '组织'], ['concept', '概念'], ['loose', '游离']];
+  const filters = [['all', '全部'], ...TYPE_KEYS.map((key) => [key, TYPES[key].label]), ['loose', '游离']];
   const query = state.query.trim().toLowerCase();
   const filterQuery = state.entityFilterQuery.trim().toLowerCase();
   const filterType = state.entityFilterType;
@@ -1933,7 +1963,7 @@ function renderCodex() {
   return [
     pageHeader(
       '设定',
-      entities.length + ' 个设定 · 人物、地点、物品、组织与概念',
+      entities.length + ' 个设定 · 角色、地点、物品、组织与概念',
       el('button', {
         class: 'btn primary',
         type: 'button',
@@ -1998,7 +2028,7 @@ function renderCodex() {
             el('span', { class: 'badge-type' }, (TYPES[entity.type] || TYPES.concept).label),
           ),
         ))
-      : el('div', { class: 'empty' }, el('b', {}, '这里还没有设定'), el('p', {}, '人物、物品、地点、组织、概念都会出现在这里。')),
+      : el('div', { class: 'empty' }, el('b', {}, '这里还没有设定'), el('p', {}, '角色、物品、地点、组织、概念都会出现在这里。')),
   ];
 }
 
@@ -2407,45 +2437,111 @@ function renderRelations() {
     state.relationTargetType,
     state.relationTargetOrganization,
   ));
+  const nextParent = sources.find((entity) => entity.id === state.relationParentId) || sources[0] || null;
+  if (state.relationParentId !== (nextParent && nextParent.id)) {
+    state.relationParentId = nextParent && nextParent.id;
+    state.relationTargetIds = [];
+    state.relationKindsByTarget = {};
+  }
+  const parent = nextParent;
+  const childCandidates = targets.filter((entity) => !parent || entity.id !== parent.id);
   const fromSelect = el(
     'select',
     {
       id: 'new-rel-from',
       onchange: () => {
+        state.relationParentId = fromSelect.value || null;
         state.relationTargetIds = [];
+        state.relationKindsByTarget = {};
         render();
       },
     },
-    ...sources.map((entity) => el('option', { value: entity.id }, entity.name)),
+    ...sources.map((entity) => el('option', {
+      value: entity.id,
+      selected: parent && parent.id === entity.id ? '' : null,
+    }, entity.name)),
   );
-  const kindSelect = el('select', { id: 'new-rel-kind' });
   const selectedCount = el('span', { class: 'meta' }, '已选 ' + state.relationTargetIds.length + ' 个');
+  const selectedChildren = state.relationTargetIds.map(findEntity).filter(Boolean);
+  const sameChildType = selectedChildren.length > 0 && selectedChildren.every((entity) => entity.type === selectedChildren[0].type);
+  const batchKinds = parent && sameChildType ? relationKindsFor(state.data, parent.type, selectedChildren[0].type) : [];
 
-  function syncKinds(selected) {
-    const from = findEntity(fromSelect.value);
-    const kinds = from ? commonRelationKinds(from.type, state.relationTargetIds) : [];
-    if (!kinds.length) {
-      kindSelect.replaceChildren();
-      return;
-    }
-    kindSelect.replaceChildren(...kinds.map((kind) => el('option', { value: kind }, kind)));
-    kindSelect.value = selected && kinds.indexOf(selected) >= 0 ? selected : kinds[0];
-  }
   function toggleTarget(id, checked) {
     const current = state.relationTargetIds.filter((targetId) => targetId !== id);
-    if (checked) current.push(id);
+    if (checked) {
+      current.push(id);
+      const child = findEntity(id);
+      if (parent && child) state.relationKindsByTarget[id] = defaultRelationKind(parent.type, child.type);
+    } else {
+      delete state.relationKindsByTarget[id];
+    }
     state.relationTargetIds = current;
     selectedCount.textContent = '已选 ' + current.length + ' 个';
-    syncKinds();
+    render();
   }
-  syncKinds();
+
+  const confirmationRows = selectedChildren.map((child) => {
+    const kinds = parent ? relationKindsFor(state.data, parent.type, child.type) : [];
+    const currentKind = kinds.indexOf(state.relationKindsByTarget[child.id]) >= 0
+      ? state.relationKindsByTarget[child.id]
+      : kinds[0] || '关联';
+    state.relationKindsByTarget[child.id] = currentKind;
+    return el('div', { class: 'relation-confirm-row' },
+      el('div', { class: 'relation-confirm-name' },
+        typeIcon(child.type, 18),
+        el('span', { class: 'grow' }, child.name),
+        el('span', { class: 'badge-type' }, (TYPES[child.type] || TYPES.concept).label),
+      ),
+      el('select', {
+        class: 'relation-confirm-kind',
+        'aria-label': '设置 ' + child.name + ' 的关系',
+        onchange: (event) => { state.relationKindsByTarget[child.id] = event.target.value; },
+      }, ...kinds.map((kind) => el('option', {
+        value: kind,
+        selected: kind === currentKind ? '' : null,
+      }, kind))),
+    );
+  });
+
+  const confirmation = selectedChildren.length
+    ? el('div', { class: 'relation-confirm-panel' },
+        el('div', { class: 'section-title' }, el('span', {}, '关系确认'), el('span', { class: 'spacer' }), el('span', { class: 'meta' }, '逐项可改')),
+        sameChildType
+          ? el('div', { class: 'relation-batch-row' },
+              el('span', { class: 'meta' }, '同类型子实体可统一设置：'),
+              el('select', { id: 'relation-batch-kind' },
+                ...batchKinds.map((kind) => el('option', { value: kind, selected: kind === defaultRelationKind(parent.type, selectedChildren[0].type) ? '' : null }, kind)),
+              ),
+              el('button', {
+                class: 'btn',
+                type: 'button',
+                onclick: () => {
+                  const value = document.getElementById('relation-batch-kind').value;
+                  for (const child of selectedChildren) state.relationKindsByTarget[child.id] = value;
+                  render();
+                },
+              }, '应用到所有子实体'),
+            )
+          : el('p', { class: 'meta' }, '子实体类型不同，请逐项确认关系。'),
+        ...confirmationRows,
+        el('div', { class: 'row wrap relation-confirm-actions' },
+          parent ? el('span', { class: 'grow meta' }, '父实体：' + parent.name) : null,
+          el('button', {
+            class: 'btn primary',
+            type: 'button',
+            onclick: () => createRelationDrafts(parent && parent.id, state.relationTargetIds, state.relationKindsByTarget),
+          }, '确认建立关系'),
+        ),
+      )
+    : null;
 
   const addRelationForm = el(
     'div',
-    { class: 'card' },
-    el('div', { class: 'section-title' }, el('span', {}, '批量建立关系'), el('span', { class: 'spacer' }), selectedCount),
-    el('div', { class: 'relation-builder' },
-      el('div', { class: 'field' }, el('span', {}, '起点实体'),
+    { class: 'relation-workbench' },
+    el('div', { class: 'relation-pane relation-parent-pane' },
+      el('div', { class: 'section-title' }, el('span', {}, '父实体'), el('span', { class: 'spacer' }), el('span', { class: 'meta' }, parent ? parent.name : '未选择')),
+      el('div', { class: 'relation-builder' },
+        el('div', { class: 'field' }, el('span', {}, '选择父实体'),
         entityFilterControls(
           'relation-source',
           state.relationSourceQuery,
@@ -2455,7 +2551,12 @@ function renderRelations() {
         ),
         fromSelect,
       ),
-      el('div', { class: 'field' }, el('span', {}, '目标实体'),
+      ),
+    ),
+    el('div', { class: 'relation-pane relation-child-pane' },
+      el('div', { class: 'section-title' }, el('span', {}, '子实体'), el('span', { class: 'spacer' }), selectedCount),
+      el('div', { class: 'relation-builder' },
+        el('div', { class: 'field' }, el('span', {}, '选择子实体'),
         entityFilterControls(
           'relation-target',
           state.relationTargetQuery,
@@ -2463,10 +2564,11 @@ function renderRelations() {
           state.relationTargetOrganization,
           ['relationTargetQuery', 'relationTargetType', 'relationTargetOrganization'],
         ),
-        relationTargetPicker(targets, state.relationTargetIds, toggleTarget),
+        relationTargetPicker(childCandidates, state.relationTargetIds, toggleTarget),
       ),
-      el('label', { class: 'field' }, el('span', {}, '关系类型'), kindSelect),
+      ),
     ),
+    confirmation,
     el('div', { class: 'row wrap', style: 'margin-top:8px' },
       el('button', {
         class: 'btn icon-btn',
@@ -2474,32 +2576,25 @@ function renderRelations() {
         title: '自定义关系类型',
         'aria-label': '自定义关系类型',
         onclick: () => {
-          const from = findEntity(fromSelect.value);
-          const to = findEntity(state.relationTargetIds[0]);
+          const from = parent;
+          const to = selectedChildren[0];
           if (!from || !to) return;
-          promptCustomRelation(from.type, to.type, (kind) => syncKinds(kind));
+          promptCustomRelation(from.type, to.type, (kind) => {
+            for (const child of selectedChildren) {
+              if (relationKindsFor(state.data, from.type, child.type).indexOf(kind) >= 0) state.relationKindsByTarget[child.id] = kind;
+            }
+            render();
+          });
         },
       }, '＋'),
-      el('span', { class: 'grow meta' }, '关系类型随两端实体类型变化'),
-      el(
-        'button',
-        {
-          class: 'btn primary',
-          type: 'button',
-          onclick: () => createRelationBatch(
-            fromSelect.value,
-            state.relationTargetIds,
-            kindSelect.value,
-          ),
-        },
-        '批量添加',
-      ),
+      el('span', { class: 'grow meta' }, '先定父实体，再选子实体；关系词按两端类型限制'),
     ),
   );
 
   return [
     header,
     toggle,
+    addRelationForm,
     relations.length
       ? cardGrid(relations.map((rel) =>
           el(
@@ -2531,7 +2626,6 @@ function renderRelations() {
           ),
         ))
       : el('div', { class: 'empty' }, el('b', {}, '还没有关系'), el('p', {}, '先建两个实体，再在这里连线。')),
-    addRelationForm,
   ];
 }
 

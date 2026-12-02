@@ -1,13 +1,18 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const PLAYWRIGHT = process.env.PLAYWRIGHT_MODULE || '/home/k0me1j1fan/.npm-global/lib/node_modules/@playwright/cli/node_modules/playwright/index.mjs';
 const OLD_BIN = process.env.OLD_MUSE_LOOM_BIN || '/opt/muse-loom/MuseLoom';
-const NEW_BIN = process.env.NEW_MUSE_LOOM_BIN || new URL('../../releases/0.4.5/MuseLoom-linux-x64/MuseLoom', import.meta.url).pathname;
+const NEW_BIN = process.env.NEW_MUSE_LOOM_BIN || new URL('../../releases/0.4.6/MuseLoom-linux-x64/MuseLoom', import.meta.url).pathname;
 const VERSION = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version;
+const OLD_VERSION = process.env.OLD_MUSE_LOOM_VERSION || '0.4.3';
+const DEBUG_HISTORY = process.env.DEBUG_HISTORY === '1';
+const SAME_INSTALL_PATH = process.env.SAME_INSTALL_PATH === '1';
+const OLD_INSTALL_DIR = process.env.OLD_MUSE_LOOM_DIR || '';
+const NEW_INSTALL_DIR = process.env.NEW_MUSE_LOOM_DIR || '';
 
 async function waitForCdp(port) {
   const endpoint = 'http://127.0.0.1:' + port;
@@ -66,6 +71,14 @@ const legacy = {
 };
 
 const profile = await mkdtemp(join(tmpdir(), 'museloom-history-'));
+const installRoot = SAME_INSTALL_PATH ? await mkdtemp(join(tmpdir(), 'museloom-install-')) : '';
+let oldBinary = OLD_BIN;
+let newBinary = NEW_BIN;
+if (SAME_INSTALL_PATH) {
+  if (!OLD_INSTALL_DIR || !NEW_INSTALL_DIR) throw new Error('OLD_MUSE_LOOM_DIR and NEW_MUSE_LOOM_DIR are required');
+  await cp(OLD_INSTALL_DIR, installRoot, { recursive: true });
+  oldBinary = join(installRoot, 'MuseLoom');
+}
 const { chromium } = await import(PLAYWRIGHT);
 let oldProcess = null;
 let newProcess = null;
@@ -73,7 +86,7 @@ let oldBrowser = null;
 let newBrowser = null;
 
 try {
-  const oldApp = await launch(OLD_BIN, profile, 9441);
+  const oldApp = await launch(oldBinary, profile, 9441);
   oldProcess = oldApp.child;
   oldBrowser = await chromium.connectOverCDP(oldApp.endpoint);
   const oldPage = oldBrowser.contexts()[0].pages()[0];
@@ -83,25 +96,38 @@ try {
     localStorage.setItem('muse-loom/onboarding/v1', '1');
   }, legacy);
   await oldPage.reload({ waitUntil: 'domcontentloaded' });
-  assert.match(await oldPage.locator('#version').textContent(), /v0\.4\.3-pwa/, 'installed baseline is 0.4.3');
+  assert.equal(await oldPage.locator('#version').textContent(), 'v' + OLD_VERSION + '-pwa', 'installed baseline version');
   assert.equal(await oldPage.getByText('历史文档').count(), 1, 'baseline reads seeded history');
+  if (DEBUG_HISTORY) console.log('OLD URL', oldPage.url(), 'keys', await oldPage.evaluate(() => Object.keys(localStorage)));
+  await oldPage.waitForTimeout(1500);
   await stop(oldProcess, oldBrowser);
 
-  const newApp = await launch(NEW_BIN, profile, 9442);
+  if (SAME_INSTALL_PATH) {
+    await rm(installRoot, { recursive: true, force: true });
+    await cp(NEW_INSTALL_DIR, installRoot, { recursive: true });
+    newBinary = join(installRoot, 'MuseLoom');
+  }
+
+  const newApp = await launch(newBinary, profile, 9442);
   newProcess = newApp.child;
   newBrowser = await chromium.connectOverCDP(newApp.endpoint);
   const newPage = newBrowser.contexts()[0].pages()[0];
   await newPage.waitForLoadState('domcontentloaded');
+  if (DEBUG_HISTORY) console.log('NEW URL', newPage.url(), 'keys', await newPage.evaluate(() => Object.keys(localStorage)));
   assert.equal(await newPage.locator('#version').textContent(), 'v' + VERSION + '-pwa', 'new package reports current version');
+  const inheritedRaw = await newPage.evaluate(() => localStorage.getItem('muse-loom/pwa/v1'));
+  assert(inheritedRaw, 'new package finds historical storage key');
   assert.equal(await newPage.getByText('历史文档').count(), 1, 'new package inherits historical document');
-  const inherited = JSON.parse(await newPage.evaluate(() => localStorage.getItem('muse-loom/pwa/v1')));
+  const inherited = JSON.parse(inheritedRaw);
   assert.deepEqual(inherited.docs, legacy.docs, 'historical documents remain byte-equivalent');
   assert.deepEqual(inherited.entities, legacy.entities, 'historical entities remain byte-equivalent');
   assert.deepEqual(inherited.relations, legacy.relations, 'historical relations and legacy fields remain byte-equivalent');
   assert.deepEqual(inherited.events, legacy.events, 'historical events remain byte-equivalent');
-  console.log('ELECTRON HISTORY OK: installed 0.4.3 -> packaged ' + VERSION + ' kept historical project data');
+  console.log('ELECTRON HISTORY OK: installed ' + OLD_VERSION + ' -> packaged ' + VERSION + ' kept historical project data');
 } finally {
   await stop(oldProcess, oldBrowser);
   await stop(newProcess, newBrowser);
-  await rm(profile, { recursive: true, force: true });
+  if (DEBUG_HISTORY) console.log('PROFILE', profile);
+  else await rm(profile, { recursive: true, force: true });
+  if (installRoot) await rm(installRoot, { recursive: true, force: true });
 }
