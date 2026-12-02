@@ -20,11 +20,11 @@ PWA 是这三端共用的 Web 核心与开发预览，不再作为独立发布�
 
 | 项目 | 状态 |
 |---|---|
-| 当前工作版本 | **0.4.3**，本地已构建并安装 Linux 版 |
-| GitHub 最新 Release | **v0.4.2** |
+| 当前工作版本 | **0.4.3**，已发布并安装 Linux 版 |
+| GitHub 最新 Release | **v0.4.3** |
 | GitHub 仓库 | https://github.com/K0me1j1Fan/muse-loom |
 | Pages / 更新清单 | https://k0me1j1fan.github.io/muse-loom/ |
-| 0.4.3 源码是否已推送 | **否** |
+| 0.4.3 源码是否已推送 | **是** |
 | Android 更新签名 | **0.4.3 与 0.4.2 不一致，覆盖升级会失败** |
 
 0.4.3 的内容是：
@@ -32,10 +32,10 @@ PWA 是这三端共用的 Web 核心与开发预览，不再作为独立发布�
 - 把 0.4.2 的“插画大厅 + 无底栏”回退为 **写作首页 + 四栏底部导航**（写作/设定/关系/编年）；
 - 保留书本编辑、编年自定义纪元/实体时间线、关系类型矩阵；
 - 移除具体人名/地名示例，统一为“某人物/某地点/某物品/某事件”等通用占位；
-- Android 签名密钥从临时 `build/` 固定到 `android/keystore/debug.keystore`；
+- Android 签名密钥从临时 `build/` 固定到 `app/android/keystore/debug.keystore`；
 - 版本号保持 0.4.3，未再 bump。
 
-**接手第一件事**：决定是发布 0.4.3，还是先修复 Android 升级路径再发布。不要直接把本地 `version.json` 部署到 Pages，否则线上会提示一个尚不存在的 v0.4.3。
+**接手第一件事**：核对 v0.4.3 Release 与 Pages 更新清单，并在真机验证 Android 升级路径。0.4.3 已发布，`version.json` 已指向 v0.4.3。
 
 ## 3. 关键风险
 
@@ -48,7 +48,7 @@ PWA 是这三端共用的 Web 核心与开发预览，不再作为独立发布�
 
 后果：0.4.3 APK **不能覆盖安装**到 0.4.2，会报签名不一致；卸载旧版会清掉 WebView localStorage。
 
-当前已把 0.4.3 的密钥固定到 `android/keystore/debug.keystore`，今后构建会复用同一签名。**这是必须备份的文件**。不要提交到公开仓库。
+当前已把 0.4.3 的密钥固定到 `app/android/keystore/debug.keystore`，今后构建会复用同一签名。**这是必须备份的文件**。不要提交到公开仓库。
 
 如果必须在旧 Android 用户上保留数据：先让用户导出项目 JSON，卸载旧版，安装 0.4.3，再导入。没有旧私钥就无法重新签出与 0.4.2 兼容的 APK。
 
@@ -56,12 +56,12 @@ PWA 是这三端共用的 Web 核心与开发预览，不再作为独立发布�
 
 发布前必须同时改：
 
-- `pwa/src/app.js` 的 `APP_VERSION`
-- `pwa/index.html` 顶栏版本显示
-- `pwa/package.json`
-- `electron-app/package.json`
-- `android/AndroidManifest.xml` 的 `versionName` 与 `versionCode`（单调递增）
-- `pwa/version.json`（线上更新清单）
+- `app/pwa/src/app.js` 的 `APP_VERSION`
+- `app/pwa/index.html` 顶栏版本显示
+- `app/pwa/package.json`
+- `app/electron/package.json`
+- `app/android/AndroidManifest.xml` 的 `versionName` 与 `versionCode`（单调递增）
+- `app/pwa/version.json`（线上更新清单）
 - Release notes
 
 任何一处漏改都会造成“检查更新”与实际版本不一致。
@@ -77,15 +77,15 @@ PWA 是这三端共用的 Web 核心与开发预览，不再作为独立发布�
 ## 4. 代码地图
 
 ```
-pwa/src/
+app/pwa/src/
   core.js      纯领域逻辑：时间、实体、关系、回收站、导入导出、relationKindsFor
   graph.js     Canvas 关系图：拖拽、缩放、布局持久化
   vault.js     File System Access 文件夹导入导出
   lobby.js     0.4.2 的插画大厅 SVG（0.4.3 未接入，保留给后续重做）
   app.js       页面、路由、事件、设置、引导、书本编辑器
-pwa/tests/ 单元 + Playwright UI + 兼容/更新/主题/单文件测试
-android/   无 Gradle 构建，assets/index.html 为打包后的单文件
-electron-app/  main.js + app.html + package.json
+app/pwa/tests/ 单元 + Playwright UI + 兼容/更新/主题/单文件测试
+app/android/   无 Gradle 构建，assets/index.html 为打包后的单文件
+app/electron/  main.js + app.html + package.json
 docs/          交接与架构文档
 ```
 
@@ -95,20 +95,20 @@ docs/          交接与架构文档
 
 ```bash
 # PWA 开发
-cd pwa
+cd app/pwa
 node scripts/serve.mjs . 4173
 
 # PWA 全量测试
-cd pwa
+cd app/pwa
 npm test
 
 # 生成单文件
-cd pwa
+cd app/pwa
 node scripts/build-single.mjs
-# 产物：pwa/dist/MuseLoom.html
+# 产物：app/pwa/dist/MuseLoom.html
 
 # Android（本机 SDK 路径）
-cd android
+cd app/android
 export JAVA_HOME=/home/k0me1j1fan/dsh_plugin/.android/jdk-17.0.21.1+2
 export ANDROID_SDK_ROOT=/home/k0me1j1fan/dsh_plugin/.android/sdk
 ./build.sh
@@ -147,14 +147,14 @@ export ANDROID_SDK_ROOT=/home/k0me1j1fan/dsh_plugin/.android/sdk
 
 见 `docs/ROADMAP_AND_ISSUES.md`。最优先：
 
-1. 决定 0.4.3 发布策略，处理 Android 签名断层；
+1. 验证 v0.4.3 发布与 Android 旧版迁移路径；
 2. 用专门的 skill 重新设计大厅（当前 `lobby.js` 只保留素材/思路，不接入）；
 3. 补齐 Windows/Android 实机回归；
 4. 只维护三端；不要重新引入其它平台骨架。
 
 ## 9. 原始工作区
 
-`/home/k0me1j1fan/dsh_plugin` 仍是原始开发/构建工作区，保留 SDK、Electron 缓存、旧安装包和调试脚本；**交接包的 仓库根目录 是整理后的源码副本，建议 Codex 以 `~/MuseLoom` 为工作目录**。不要同时修改两份，避免版本分叉。
+`/home/k0me1j1fan/dsh_plugin` 仍是原始开发/构建工作区，保留 SDK、Electron 缓存、旧安装包和调试脚本；**交接包的 `app/` 是整理后的源码副本，建议 Codex 以 `~/MuseLoom` 为工作目录**。不要同时修改两份，避免版本分叉。
 
 旧版二进制未复制进交接包；GitHub Releases 保留历史，原工作区也仍保留 0.3.x–0.4.3 构建，可按需清理。
 

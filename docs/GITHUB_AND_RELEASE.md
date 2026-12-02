@@ -13,7 +13,7 @@
 - GitHub 最新 Release：**v0.4.2**
 - 本地工作版本：**0.4.3（尚未推送/发布）**
 - Pages 上的 `version.json` 仍是 0.4.2
-- 交接包的 `pwa/version.json` 已改为 0.4.3，**发布前不要部署**
+- 交接包的 `app/pwa/version.json` 已改为 0.4.3，**发布前不要部署**
 
 ## 2. 认证
 
@@ -110,7 +110,7 @@ Release 说明包含：
 
 ## 7. 签名与密钥
 
-- Android keystore：`android/keystore/debug.keystore`（私钥，**不入公开仓库**）
+- Android keystore：`app/android/keystore/debug.keystore`（私钥，**不入公开仓库**）
 - 0.4.3 证书 SHA-256：`dc522b69ac9c9ff3c6d36b11ca576a6a2f199405e6d7dcfe2b0c1b1f96fd3981`
 - 不要重新生成密钥；一旦丢失，后续 APK 将无法覆盖升级
 - Windows 安装包未签名；Electron 未启用代码签名/自动更新

@@ -17,7 +17,7 @@
 ## 1. PWA 开发与测试
 
 ```bash
-cd pwa
+cd app/pwa
 node scripts/serve.mjs . 4173
 # http://127.0.0.1:4173/
 ```
@@ -45,7 +45,7 @@ npm test
 ## 2. 单文件
 
 ```bash
-cd pwa
+cd app/pwa
 node scripts/build-single.mjs
 # dist/MuseLoom.html
 ```
@@ -57,7 +57,7 @@ node scripts/build-single.mjs
 先打 Electron 目录：
 
 ```bash
-cd .
+cd app
 HOME=/home/k0me1j1fan/dsh_plugin/.home \
 ELECTRON_MIRROR=https://cdn.npmmirror.com/binaries/electron/ \
 /home/k0me1j1fan/dsh_plugin/electron-build/node_modules/.bin/electron-packager \
@@ -88,7 +88,7 @@ NSIS 脚本在 `/home/k0me1j1fan/dsh_plugin/.pack/museloom.nsi`，用 `makensis`
 ## 5. Android
 
 ```bash
-cd android
+cd app/android
 export JAVA_HOME=/home/k0me1j1fan/dsh_plugin/.android/jdk-17.0.21.1+2
 export ANDROID_SDK_ROOT=/home/k0me1j1fan/dsh_plugin/.android/sdk
 cp ../pwa/dist/MuseLoom.html assets/index.html
@@ -98,14 +98,14 @@ cp ../pwa/dist/MuseLoom.html assets/index.html
 
 - 无 Gradle；`aapt2` / `javac` / `d8` / `zipalign` / `apksigner`；
 - 包名 `app.museloom.android`，minSdk 23，targetSdk 34；
-- 签名使用 `android/keystore/debug.keystore`，**不要删除/重建**；
+- 签名使用 `app/android/keystore/debug.keystore`，**不要删除/重建**；
 - 每次发布把 `versionCode` +1，`versionName` 与主版本一致；
 - 当前 0.4.3 签名与 0.4.2 不同，升级限制见 `DATA_AND_UPGRADE.md`。
 
 ## 6. 验证清单
 
 ```bash
-cd pwa && npm test
+cd app/pwa && npm test
 # Android
 apksigner verify --print-certs <apk>
 # Linux
