@@ -7,9 +7,11 @@ dist-electron/
 .x11/
 .debug/
 pwa/dist/pwa-site/
+pwa/tests/shots/
 *.log
 .DS_Store
 
 android/build/
-android/debug.keystore
+android/keystore/
 android/*.apk
+android/*.idsig

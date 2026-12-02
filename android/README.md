@@ -1,41 +1,24 @@
-# MuseLoom Android APK
+# MuseLoom Android
 
-最小 WebView 壳，内置**单文件离线应用**（`assets/index.html`），不依赖服务器。
+极简 WebView 壳，内置单文件离线应用，不依赖服务器。
 
-## 产物
-
-`MuseLoom-android-0.3.1.apk` — debug 签名，可直接侧载（需允许「安装未知来源应用」）。
-
-- 包名 `app.museloom.android`，minSdk 23，targetSdk 34；
-- 数据存在应用 WebView 的 localStorage，卸载即清；
-- 不联网也能用（应用完全内置）；
-- **不会自动更新**：更新需安装新 APK（PWA 版才自动更新）。
+- 包名：`app.museloom.android`
+- Activity：`app.museloom.MainActivity`
+- minSdk 23 / targetSdk 34
+- 签名密钥：`keystore/debug.keystore`（**不要删除/重建**）
+- 当前版本：0.4.3，versionCode 13
 
 ## 构建
 
-需要 JDK 17 + Android SDK（platform 34、build-tools 34）：
-
 ```bash
-export JAVA_HOME=/path/to/jdk-17
-export ANDROID_SDK_ROOT=/path/to/android-sdk
-./android/build.sh
+export JAVA_HOME=/home/k0me1j1fan/dsh_plugin/.android/jdk-17.0.21.1+2
+export ANDROID_SDK_ROOT=/home/k0me1j1fan/dsh_plugin/.android/sdk
+cp ../pwa/dist/MuseLoom.html assets/index.html
+./build.sh
 ```
 
-脚本直接调用 `aapt2` / `javac` / `d8` / `zipalign` / `apksigner`，不需要 Gradle。
-修改前端后重新生成 `assets/index.html`：
+脚本使用 `aapt2 + javac + d8 + zipalign + apksigner`，不需要 Gradle。
 
-```bash
-node pwa/scripts/build-single.mjs
-cp pwa/dist/MuseLoom.html android/assets/index.html
-./android/build.sh
-```
+## 升级注意
 
-## 结构
-
-```
-AndroidManifest.xml
-src/app/museloom/MainActivity.java   WebView + 返回键处理
-res/drawable/icon.png
-assets/index.html                    构建产物（单文件应用）
-build.sh                             无 Gradle 构建脚本
-```
+0.4.3 与 0.4.2 的签名证书不同，**不能覆盖安装**。详见 `../../docs/DATA_AND_UPGRADE.md`。

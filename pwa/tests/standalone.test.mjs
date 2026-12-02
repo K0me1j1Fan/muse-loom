@@ -24,7 +24,7 @@ try {
   await page.goto(FILE_URL, { waitUntil: 'load' });
   await page.waitForTimeout(300);
   assert((await page.locator('#brand').textContent()) === '织灵', 'single file boots');
-  assert((await page.locator('#tabs').count()) === 0, 'no bottom tabs offline');
+  assert((await page.locator('#tabs button').count()) === 4, 'four bottom tabs offline');
 
   await openRoom(page, '中央书厅');
   await page.getByRole('button', { name: /新文档/ }).click();

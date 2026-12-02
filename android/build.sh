@@ -2,6 +2,8 @@
 # Minimal APK build: aapt2 + javac + d8 + zipalign + apksigner (no Gradle).
 set -euo pipefail
 cd "$(dirname "$0")"
+KEYSTORE="$PWD/keystore/debug.keystore"
+mkdir -p "$PWD/keystore"
 
 SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$PWD/../.android/sdk}}"
 JAVA="${JAVA_HOME:-$PWD/../.android/jdk-17.0.21.1+2}"
@@ -29,13 +31,13 @@ cd build
 zip -q base.apk -j dex/classes.dex
 "$BT/zipalign" -f 4 base.apk aligned.apk
 
-if [ ! -f debug.keystore ]; then
-  keytool -genkeypair -keystore debug.keystore -alias androiddebugkey \
+if [ ! -f "$KEYSTORE" ]; then
+  keytool -genkeypair -keystore "$KEYSTORE" -alias androiddebugkey \
     -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US" \
     -keyalg RSA -keysize 2048 -validity 10000 >/dev/null 2>&1
 fi
 
-"$BT/apksigner" sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android \
+"$BT/apksigner" sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android \
   --out ../MuseLoom.apk aligned.apk
 cd ..
 "$BT/apksigner" verify --print-certs MuseLoom.apk | head -4
