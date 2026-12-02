@@ -118,3 +118,26 @@ Release 说明包含：
 ## 8. 平台范围
 
 只发布 Android / Windows / Linux 三端。PWA 是共用核心，不作为独立发布平台；HarmonyOS、Tauri 骨架、插件与云后端已移除。
+
+## 10. Worktree 开发约定
+
+`main` 只保留三端源码与文档，不提交安装包、构建缓存或签名密钥。
+
+```bash
+git clone https://github.com/K0me1j1Fan/muse-loom.git muse-loom
+cd muse-loom
+git worktree add ../muse-loom-feature -b feat/<feature> main
+
+# 新工作树首次构建 Android 前，从交接包或安全备份复制签名密钥：
+mkdir -p android/keystore
+cp /path/to/backup/debug.keystore android/keystore/debug.keystore
+```
+
+工作树内：
+
+```bash
+cd pwa && npm test
+node scripts/serve.mjs . 4173
+```
+
+合并前至少：`npm test` 全绿、0.4.3 实机启动、Android 包名/签名不变。发布资产只上传 GitHub Release，不提交回 `main`。
