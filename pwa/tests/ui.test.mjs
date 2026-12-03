@@ -494,6 +494,16 @@ await importPage.locator('#doc-import-file').setInputFiles({
   buffer: Buffer.from('# 标题\n\n第一段正文\n\n第二段正文', 'utf8'),
 });
 await importPage.locator('.import-sheet').waitFor();
+const importHeading = await importPage.locator('.import-sheet h2').evaluate((node) => ({
+  text: node.textContent,
+  whiteSpace: getComputedStyle(node).whiteSpace,
+  width: node.getBoundingClientRect().width,
+  height: node.getBoundingClientRect().height,
+}));
+assert(importHeading.text === '导入文本文档' && importHeading.whiteSpace === 'nowrap', 'import sheet heading stays horizontal');
+assert(importHeading.width > 100 && importHeading.height < 32, 'import sheet heading is one line: ' + JSON.stringify(importHeading));
+assert((await importPage.locator('.import-sheet .icon-btn').evaluate((node) => node.getBoundingClientRect().width)) <= 40, 'import close button stays compact');
+await importPage.screenshot({ path: SHOTS + '25-import-sheet.png' });
 assert((await importPage.locator('#import-doc-title').inputValue()) === '导入样例', 'import uses filename as default document name');
 const importStorageBeforeCreate = await importPage.evaluate(() => localStorage.getItem('muse-loom/pwa/v1'));
 assert(importStorageBeforeCreate === null || JSON.parse(importStorageBeforeCreate).docs.length === 0, 'import does not create before confirmation');
@@ -530,6 +540,14 @@ await recognitionPage.locator('#doc-body').fill([
 ].join('\n'));
 await recognitionPage.getByRole('button', { name: '识别实体' }).click();
 await recognitionPage.locator('.recognition-sheet').waitFor();
+const recognitionHeading = await recognitionPage.locator('.recognition-sheet h2').evaluate((node) => ({
+  whiteSpace: getComputedStyle(node).whiteSpace,
+  width: node.getBoundingClientRect().width,
+  height: node.getBoundingClientRect().height,
+}));
+assert(recognitionHeading.whiteSpace === 'nowrap', 'recognition sheet heading stays horizontal');
+assert(recognitionHeading.width > 70 && recognitionHeading.height < 32, 'recognition sheet heading is one line: ' + JSON.stringify(recognitionHeading));
+assert((await recognitionPage.locator('.recognition-sheet .icon-btn').evaluate((node) => node.getBoundingClientRect().width)) <= 40, 'recognition close button stays compact');
 await recognitionPage.screenshot({ path: SHOTS + '22-recognition.png' });
 assert((await recognitionPage.locator('.recognition-row').count()) >= 3, 'recognition lists editable candidates');
 const beforeRecognitionEntities = await recognitionPage.evaluate(() => JSON.parse(localStorage.getItem('muse-loom/pwa/v1')).entities.length);
