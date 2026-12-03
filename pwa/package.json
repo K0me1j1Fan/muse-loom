@@ -1,6 +1,6 @@
 {
   "name": "muse-loom-pwa",
-  "version": "0.4.6",
+  "version": "0.4.7",
   "private": true,
   "type": "module",
   "description": "织灵 MuseLoom 移动优先 PWA：本地优先的灵感、设定、关系与编年",

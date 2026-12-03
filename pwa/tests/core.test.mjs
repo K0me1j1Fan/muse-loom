@@ -31,6 +31,7 @@ import {
   relationsOf,
   entityEvents,
   entitiesInText,
+  inferEntitiesFromText,
   relationKindsFor,
   relationPairKey,
   relationKindAllowed,
@@ -283,6 +284,26 @@ test('entitiesInText finds names and aliases', () => {
   assert.equal(found.length >= 2, true);
   assert.equal(found.some((entity) => entity.id === 'ent_a'), true);
   assert.equal(entitiesInText(data, '').length, 0);
+});
+
+test('inferEntitiesFromText identifies editable role, place, and item candidates', () => {
+  const text = [
+    '彩华医院 重症监护室',
+    '临山镇区',
+    '庭砚走进彩华医院，手里握着名叫咎因的剑。',
+    '庭砚看见林星灿，林星灿说：“先别动。”',
+    '班主任刘枫然赶到临山镇区。',
+  ].join('\n');
+  const inferred = inferEntitiesFromText(text);
+  const byName = new Map(inferred.map((candidate) => [candidate.name, candidate.type]));
+  assert.equal(byName.get('庭砚'), 'character');
+  assert.equal(byName.get('林星灿'), 'character');
+  assert.equal(byName.get('刘枫然'), 'character');
+  assert.equal(byName.get('彩华医院'), 'place');
+  assert.equal(byName.get('临山镇区'), 'place');
+  assert.equal(byName.get('咎因'), 'item');
+  assert.equal(byName.has('东西'), false);
+  assert.ok(inferred.every((candidate) => candidate.evidence));
 });
 
 test('relation kinds are scoped by entity type pair and support custom kinds', () => {

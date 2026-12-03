@@ -1,5 +1,5 @@
 /* MuseLoom service worker: app-shell cache + explicit update handshake. */
-const CACHE = 'muse-loom-v7';
+const CACHE = 'muse-loom-v8';
 const ASSETS = [
   './',
   './index.html',

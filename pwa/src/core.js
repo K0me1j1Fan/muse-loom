@@ -204,6 +204,99 @@ export function entitiesInText(data, text) {
   });
 }
 
+const SURNAME_CHARS = '赵钱孙李周吴郑王冯陈褚卫蒋沈韩杨朱秦尤许何吕施张孔曹严华金魏陶姜戚谢邹喻柏水窦章云苏潘葛奚范彭郎鲁韦昌马苗凤花方俞任袁柳鲍史唐费廉岑薛雷贺倪汤滕殷罗毕郝邬安常乐于时傅皮卞齐康伍余元卜顾孟平黄和穆萧尹姚邵湛汪祁毛禹狄米贝明臧计伏成戴谈宋茅庞熊纪舒屈项祝董梁杜阮蓝闵席季麻强贾路娄危江童颜郭梅盛林刁钟徐邱骆高夏蔡田樊胡凌霍虞万支柯管卢莫房裘缪解应宗丁宣邓郁单杭洪包诸左石崔吉龚程邢裴陆荣翁荀羊惠甄曲封芮羿储靳汲松井段富巫乌焦巴弓牧隗山谷车侯宓全班仰秋仲伊宫宁仇栾暴甘厉戎祖武符刘景詹束龙叶幸司韶黎薄印宿白怀蒲邰从鄂索咸籍赖卓蔺屠蒙池乔阴胥苍双闻莘党翟谭姬申扶堵冉宰郦雍桑桂濮牛寿通边扈燕冀浦尚农温别庄晏柴瞿阎慕连茹习宦艾鱼容向古易慎戈廖庾终居衡步都耿满弘匡国文寇广禄东欧沃利蔚越隆师巩聂晁勾敖融冷辛简饶曾沙养鞠丰巢关蒯相查荆红游权盖益桓庭';
+const NAME_STOP_WORDS = new Set([
+  '彩色', '阳光', '温度', '温和', '温厚', '安静', '安静地', '白色', '黑色', '红色', '黄色',
+  '安静得', '白天', '黑色手套', '林间', '路上', '车里', '房间', '病房', '医院', '学校',
+  '东西', '秋夜', '时间', '沙哑', '从他', '双手', '左手', '右手', '孙女', '姐姐', '危险', '时候', '路口', '步行',
+  '小心', '小时', '小半', '小截', '小路', '小巷', '小镇', '小孩', '小声',
+]);
+const PLACE_SUFFIXES = [
+  '重症监护室', '监护室', '普外科病房', '病房', '教室', '办公室', '图书馆', '书店',
+  '医院', '中学', '小学', '大学', '学校', '镇区', '市区', '街', '巷', '路', '湖', '山', '镇', '村', '区', '市',
+];
+const ORGANIZATION_SUFFIXES = ['委员会', '有限公司', '公司', '集团', '协会', '执法局', '政府', '教会', '组织'];
+const ITEM_NOUNS = ['剑', '刀', '枪', '琴', '书', '戒指', '戒尺', '香囊', '宝石', '符箓'];
+const NAME_ACTIONS = /^(?:的|说|问|道|喊|笑|看|望|走|跑|坐|站|抬|低|点|摇|叹|皱|转|伸|把|将|在|从|向|也|又|正|缓缓|轻轻|痛苦|沉默|开口|回答|低声|心中|目光|声音|和|与)/;
+
+function inferredCandidate(name, type, confidence, evidence) {
+  return { name, type, confidence, evidence: String(evidence || '').replace(/\s+/g, ' ').trim().slice(0, 100) };
+}
+
+function addInferred(map, candidate) {
+  const name = String(candidate && candidate.name || '').replace(/^[“”"'‘’]+|[“”"'‘’]+$/g, '').trim();
+  if (!/^[\u4e00-\u9fa5A-Za-z0-9]{2,10}$/.test(name) || NAME_STOP_WORDS.has(name)) return;
+  const current = map.get(name);
+  if (!current || candidate.confidence > current.confidence) map.set(name, Object.assign({}, candidate, { name }));
+}
+
+function evidenceLine(text, index) {
+  const start = text.lastIndexOf('\n', index);
+  const end = text.indexOf('\n', index);
+  return text.slice(start < 0 ? 0 : start + 1, end < 0 ? text.length : end);
+}
+
+/**
+ * Local entity suggestions for an existing document. The caller must review
+ * names and types before creating records; this function has no side effects.
+ */
+export function inferEntitiesFromText(source) {
+  const text = String(source || '');
+  if (!text.trim()) return [];
+  const found = new Map();
+  for (const match of text.matchAll(/(?:名叫|名为|叫作|叫做|称作|称为)[“"'‘’]?([\u4e00-\u9fa5A-Za-z0-9]{2,8}?)[”"'‘’]?(?:的)?(?:剑|刀|枪|琴|书|戒指|戒尺|香囊|宝石|符箓)/g)) {
+    addInferred(found, inferredCandidate(match[1], 'item', 0.96, evidenceLine(text, match.index)));
+  }
+  for (const match of text.matchAll(new RegExp('(?:班主任|老师|医生|护士|院长|店长|校长|队长|先生|女士)([\\u4e00-\\u9fa5]{2,3})', 'g'))) {
+    if (SURNAME_CHARS.includes(match[1][0]) && !NAME_STOP_WORDS.has(match[1])) {
+      addInferred(found, inferredCandidate(match[1], 'character', 0.92, evidenceLine(text, match.index)));
+    }
+  }
+
+  for (const line of text.split('\n')) {
+    const parts = line.trim().split(/[ \t\u3000]+/).filter(Boolean).slice(0, 3);
+    for (const part of parts) {
+      const clean = part.replace(/[，。！？；：“”"'‘’（）()]/g, '').trim();
+      if (!/^[\u4e00-\u9fa5A-Za-z0-9]{2,10}$/.test(clean)) continue;
+      if (PLACE_SUFFIXES.some((suffix) => clean.endsWith(suffix)) && !PLACE_SUFFIXES.includes(clean)) {
+        addInferred(found, inferredCandidate(clean, 'place', 0.94, line));
+      }
+      if (ORGANIZATION_SUFFIXES.some((suffix) => clean.endsWith(suffix)) && !ORGANIZATION_SUFFIXES.includes(clean)) {
+        addInferred(found, inferredCandidate(clean, 'organization', 0.9, line));
+      }
+    }
+  }
+
+  const surnamePattern = new RegExp('([' + SURNAME_CHARS + '])([\\u4e00-\\u9fa5])', 'g');
+  for (const match of text.matchAll(surnamePattern)) {
+    const start = match.index;
+    for (const length of [2, 3]) {
+      const name = text.slice(start, start + length);
+      if (!/^[\u4e00-\u9fa5]{2,3}$/.test(name)) continue;
+      const tail = text.slice(start + name.length, start + name.length + 8);
+      const count = text.split(name).length - 1;
+      if (NAME_ACTIONS.test(tail) && count >= 2) {
+        addInferred(found, inferredCandidate(name, 'character', 0.86, evidenceLine(text, start)));
+      }
+    }
+  }
+  for (const match of text.matchAll(/(?:名叫|叫|称呼(?:为)?)[“"'‘’]?(小[\u4e00-\u9fa5])[”"'‘’]?/g)) {
+    addInferred(found, inferredCandidate(match[1], 'character', 0.84, evidenceLine(text, match.index)));
+  }
+  for (const match of text.matchAll(/小([\u4e00-\u9fa5])/g)) {
+    const name = match[0];
+    const count = text.split(name).length - 1;
+    const tail = text.slice(match.index + 2, match.index + 10);
+    if (count >= 3 && NAME_ACTIONS.test(tail)) {
+      addInferred(found, inferredCandidate(name, 'character', 0.78, evidenceLine(text, match.index)));
+    }
+  }
+
+  return Array.from(found.values()).sort((a, b) =>
+    b.confidence - a.confidence || a.name.localeCompare(b.name, 'zh-CN'),
+  );
+}
+
 export function mentions(data, entity) {
   const names = [entity.name].concat(entity.aliases || []).filter(Boolean);
   let count = 0;

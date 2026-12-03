@@ -11,6 +11,8 @@
   --ok: #3d7a5c;
   --radius: 8px;
   --dot: rgba(90, 82, 72, 0.12);
+  --editor-font-size: 18px;
+  --preview-font-size: 18px;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -148,7 +150,11 @@ body {
   .entity-filter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .entity-filter input { grid-column: 1 / -1; }
   .relation-workbench { grid-template-columns: minmax(0, 1fr); }
-  .relation-confirm-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .relation-confirm-row { grid-template-columns: minmax(0, 1fr) 96px; gap: 6px; }
+  .relation-confirm-name { overflow: hidden; }
+  .relation-confirm-name .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .relation-confirm-name .badge-type { display: none; }
+  .relation-confirm-kind { min-width: 0; padding-left: 6px; padding-right: 6px; }
 }
 #view {
   flex: 1 1 auto;
@@ -284,7 +290,7 @@ label.field span { display: block; font-size: 12px; color: var(--muted); margin-
   border: 0;
   background: transparent;
   font-family: "Songti SC", "Noto Serif SC", serif;
-  font-size: 18px;
+  font-size: var(--editor-font-size);
   line-height: 1.9;
   padding: 2px;
   min-height: 52vh;
@@ -301,7 +307,7 @@ label.field span { display: block; font-size: 12px; color: var(--muted); margin-
 }
 .preview {
   font-family: "Songti SC", "Noto Serif SC", serif;
-  font-size: 18px;
+  font-size: var(--preview-font-size);
   line-height: 1.95;
   padding: 4px 2px 20px;
 }
@@ -375,7 +381,6 @@ label.field span { display: block; font-size: 12px; color: var(--muted); margin-
 }
 @media (min-width: 720px) {
   #view { padding: 18px 22px 100px; }
-  .editor-body, .preview { font-size: 19px; }
 }
 
 .graph-wrap {
@@ -466,6 +471,25 @@ label.field span { display: block; font-size: 12px; color: var(--muted); margin-
 }
 .sheet h2 { margin: 0; font-size: 18px; }
 .sheet input, .sheet .btn { width: 100%; margin-top: 8px; }
+.font-setting { margin-top: 12px; display: grid; gap: 4px; }
+.font-setting .row { display: flex; align-items: center; }
+.font-setting output { color: var(--brand); font-size: 12px; }
+.font-setting input[type="range"] { width: 100%; accent-color: var(--brand); }
+.recognition-sheet { width: min(720px, 100%); }
+.recognition-list { display: grid; gap: 6px; max-height: 54vh; margin-top: 10px; overflow-y: auto; }
+.recognition-row { display: grid; grid-template-columns: auto minmax(0, 1fr) 88px auto; align-items: center; gap: 6px 7px; padding: 7px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--layer-2); }
+.recognition-select { display: flex; align-items: center; gap: 8px; }
+.recognition-select input { width: 16px; height: 16px; margin: 0; padding: 0; }
+.recognition-row .recognition-name, .recognition-row .recognition-type { min-height: 34px; margin: 0; padding: 5px 8px; }
+.recognition-confidence { align-self: center; white-space: nowrap; }
+.recognition-actions { margin-top: 12px; justify-content: flex-end; }
+@media (min-width: 680px) {
+  .recognition-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .recognition-row { grid-template-columns: auto minmax(0, 1fr) 78px auto; gap: 5px; }
+  .recognition-row .recognition-name, .recognition-row .recognition-type { padding-left: 6px; padding-right: 6px; }
+}
 
 /* writing context panel */
 .doc-context {

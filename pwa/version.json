@@ -1,8 +1,8 @@
 {
-  "version": "0.4.6",
-  "notes": "关系页改为父实体与子实体分框、逐项确认和同类型批量设置；实体类型人物更名为角色",
+  "version": "0.4.7",
+  "notes": "文档识别可反推并确认角色、地点、物品等实体；设置支持独立调节编辑与预览字号",
   "page": "https://k0me1j1fan.github.io/muse-loom/",
-  "android": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.6/MuseLoom-android-0.4.6.apk",
-  "windows": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.6/MuseLoom-Setup-0.4.6.exe",
-  "linux": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.6/MuseLoom-0.4.6-x86_64.AppImage"
+  "android": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.7/MuseLoom-android-0.4.7.apk",
+  "windows": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.7/MuseLoom-Setup-0.4.7.exe",
+  "linux": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.7/MuseLoom-0.4.7-x86_64.AppImage"
 }

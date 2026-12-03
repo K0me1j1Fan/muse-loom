@@ -38,6 +38,7 @@ import {
   isLoose as isLooseEntity,
   entityEvents,
   entitiesInText,
+  inferEntitiesFromText,
   shiftWorldTime,
   timeKey,
 } from './core.js';
@@ -48,11 +49,13 @@ import { vaultSupported, pickVault, writeFiles, readVault } from './vault.js';
 const STORAGE_KEY = 'muse-loom/pwa/v1';
 let savedPositions = loadPositions(window.localStorage);
 let savedView = loadView(window.localStorage);
-const APP_VERSION = '0.4.6-pwa';
+const APP_VERSION = '0.4.7-pwa';
 let installPrompt = null;
 
 const THEME_KEY = 'muse-loom/pwa/theme';
 const ONBOARDING_KEY = 'muse-loom/onboarding/v1';
+const EDITOR_FONT_KEY = 'muse-loom/pwa/font-size/editor';
+const PREVIEW_FONT_KEY = 'muse-loom/pwa/font-size/preview';
 const THEMES = ['system', 'light', 'dark'];
 const THEME_LABELS = { system: '跟随系统', light: '浅色', dark: '深色' };
 
@@ -97,6 +100,32 @@ function cycleTheme() {
   }
   applyTheme();
   render();
+}
+
+function loadFontSize(key, fallback = 18) {
+  try {
+    const value = Number(window.localStorage.getItem(key));
+    return Number.isFinite(value) ? Math.min(26, Math.max(14, value)) : fallback;
+  } catch (error) {
+    return fallback;
+  }
+}
+
+function applyFontSizes() {
+  document.documentElement.style.setProperty('--editor-font-size', state.editorFontSize + 'px');
+  document.documentElement.style.setProperty('--preview-font-size', state.previewFontSize + 'px');
+}
+
+function setFontSize(kind, value) {
+  const size = Math.min(26, Math.max(14, Number(value) || 18));
+  if (kind === 'editor') {
+    state.editorFontSize = size;
+    try { localStorage.setItem(EDITOR_FONT_KEY, String(size)); } catch (error) {}
+  } else {
+    state.previewFontSize = size;
+    try { localStorage.setItem(PREVIEW_FONT_KEY, String(size)); } catch (error) {}
+  }
+  applyFontSizes();
 }
 
 const ADD_RELATION_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 15l6-6"/><path d="M11 6l1-1a4 4 0 0 1 6 6l-1 1"/><path d="M13 18l-1 1a4 4 0 0 1-6-6l1-1"/><path d="M18 3v4M16 5h4"/></svg>';
@@ -185,6 +214,11 @@ const state = {
   moreOpen: false,
   addingEntity: false,
   cloudAdvanced: false,
+  editorFontSize: loadFontSize(EDITOR_FONT_KEY),
+  previewFontSize: loadFontSize(PREVIEW_FONT_KEY),
+  recognitionOpen: false,
+  recognitionDocId: null,
+  recognitionProposals: [],
   installHint:
     /Android/i.test(navigator.userAgent) &&
     !/;\s*wv\)/i.test(navigator.userAgent) &&
@@ -397,6 +431,131 @@ function fileImportButton(id, label, onFile, className = 'btn') {
         event.target.value = '';
       },
     }),
+  );
+}
+
+function openRecognition(doc) {
+  const existing = new Set(alive(state.data.entities).flatMap((entity) => [entity.name].concat(entity.aliases || [])));
+  const proposals = inferEntitiesFromText(doc.body || '')
+    .filter((candidate) => !existing.has(candidate.name))
+    .map((candidate) => Object.assign({ selected: true }, candidate));
+  state.recognitionDocId = doc.id;
+  state.recognitionProposals = proposals;
+  state.recognitionOpen = true;
+  renderRecognitionSheet();
+  if (!proposals.length) toast('没有发现可新增的实体候选');
+}
+
+function closeRecognition() {
+  state.recognitionOpen = false;
+  state.recognitionProposals = [];
+  renderRecognitionSheet();
+}
+
+function renderRecognitionSheet() {
+  let root = document.getElementById('recognition-root');
+  if (!root) {
+    root = el('div', { id: 'recognition-root' });
+    document.body.append(root);
+  }
+  if (!state.recognitionOpen) {
+    root.replaceChildren();
+    return;
+  }
+  const doc = findDoc(state.recognitionDocId);
+  const selected = state.recognitionProposals.filter((proposal) => proposal.selected);
+  root.replaceChildren(
+    el('div', { class: 'sheet-backdrop', onclick: closeRecognition },
+      el('div', { class: 'sheet recognition-sheet', onclick: (event) => event.stopPropagation() },
+        el('div', { class: 'row' },
+          el('h2', { class: 'grow' }, '文档识别'),
+          el('button', { class: 'btn ghost icon-btn', type: 'button', 'aria-label': '关闭', onclick: closeRecognition }, '×'),
+        ),
+        el('p', { class: 'meta' }, (doc ? '来源：' + (doc.title || '未命名文档') + ' · ' : '') + '识别到 ' + state.recognitionProposals.length + ' 个候选；请核对名称和类型后再添加。'),
+        state.recognitionProposals.length
+          ? el('div', { class: 'recognition-list' },
+              ...state.recognitionProposals.map((proposal, index) =>
+                el('div', {
+                  class: 'recognition-row',
+                  title: proposal.evidence || '来自正文上下文',
+                },
+                  el('label', { class: 'recognition-select' },
+                    el('input', {
+                      type: 'checkbox',
+                      checked: proposal.selected ? '' : null,
+                      'aria-label': '选择 ' + proposal.name,
+                      onchange: (event) => { proposal.selected = event.target.checked; renderRecognitionSheet(); },
+                    }),
+                  ),
+                  el('input', {
+                    class: 'recognition-name',
+                    id: 'recognition-name-' + index,
+                    value: proposal.name,
+                    'aria-label': '实体名称',
+                    oninput: (event) => { proposal.name = event.target.value; },
+                  }),
+                  el('select', {
+                    class: 'recognition-type',
+                    'aria-label': '实体类型',
+                    onchange: (event) => { proposal.type = event.target.value; },
+                  }, ...TYPE_KEYS.map((key) => el('option', {
+                    value: key,
+                    selected: proposal.type === key ? '' : null,
+                  }, TYPES[key].label))),
+                  el('span', {
+                    class: 'badge-type recognition-confidence',
+                    title: proposal.confidence >= 0.9 ? '高可信' : proposal.confidence >= 0.8 ? '待核对' : '低可信',
+                  }, proposal.confidence >= 0.9 ? '高' : proposal.confidence >= 0.8 ? '待核' : '低'),
+                )),
+            )
+          : el('div', { class: 'empty' }, el('b', {}, '没有可新增的候选'), el('p', {}, '可能是正文较短，或候选已存在于设定中。')),
+        el('div', { class: 'row wrap recognition-actions' },
+          el('span', { class: 'grow meta' }, '已选 ' + selected.length + ' 个'),
+          el('button', { class: 'btn', type: 'button', onclick: closeRecognition }, '取消'),
+          el('button', {
+            class: 'btn primary',
+            type: 'button',
+            disabled: selected.length ? null : '',
+            onclick: () => {
+              const existing = new Set(alive(state.data.entities).flatMap((entity) => [entity.name].concat(entity.aliases || [])));
+              const chosen = selected
+                .map((proposal) => Object.assign({}, proposal, { name: String(proposal.name || '').trim() }))
+                .filter((proposal) => proposal.name && !existing.has(proposal.name))
+                .filter((proposal) => {
+                  if (existing.has(proposal.name)) return false;
+                  existing.add(proposal.name);
+                  return true;
+                });
+              if (!chosen.length) {
+                toast('请至少选择一个新实体');
+                return;
+              }
+              mutate((data) => {
+                for (const proposal of chosen) {
+                  data.entities.push({
+                    id: uid('ent'),
+                    type: proposal.type,
+                    name: proposal.name,
+                    aliases: [],
+                    summary: doc ? '识别自《' + (doc.title || '未命名文档') + '》' : '',
+                    profile: {},
+                    attributes: {},
+                    scope: { level: 'world' },
+                    importance: 0.5,
+                    createdAt: nowIso(),
+                  });
+                }
+              });
+              closeRecognition();
+              state.route = 'codex';
+              state.detail = null;
+              render();
+              toast('已添加 ' + chosen.length + ' 个实体');
+            },
+          }, '添加选中实体'),
+        ),
+      ),
+    ),
   );
 }
 
@@ -1222,6 +1381,38 @@ function renderSettings() {
           onclick: () => setTheme(key),
         }, label)),
       ),
+      el('div', { class: 'font-setting' },
+        el('label', { class: 'field' },
+          el('span', { class: 'row' }, el('span', { class: 'grow' }, '编辑字号'), el('output', { id: 'editor-font-value' }, state.editorFontSize + ' px')),
+          el('input', {
+            id: 'editor-font-size',
+            type: 'range',
+            min: '14',
+            max: '26',
+            step: '1',
+            value: String(state.editorFontSize),
+            oninput: (event) => {
+              setFontSize('editor', event.target.value);
+              document.getElementById('editor-font-value').textContent = state.editorFontSize + ' px';
+            },
+          }),
+        ),
+        el('label', { class: 'field' },
+          el('span', { class: 'row' }, el('span', { class: 'grow' }, '预览字号'), el('output', { id: 'preview-font-value' }, state.previewFontSize + ' px')),
+          el('input', {
+            id: 'preview-font-size',
+            type: 'range',
+            min: '14',
+            max: '26',
+            step: '1',
+            value: String(state.previewFontSize),
+            oninput: (event) => {
+              setFontSize('preview', event.target.value);
+              document.getElementById('preview-font-value').textContent = state.previewFontSize + ' px';
+            },
+          }),
+        ),
+      ),
     ),
     el('div', { class: 'card' },
       el('div', { class: 'section-title' }, el('span', {}, '数据')),
@@ -1731,6 +1922,22 @@ function renderEditor(doc) {
       state.detail = null;
       render();
     }, [
+      el(
+        'button',
+        {
+          class: 'btn',
+          type: 'button',
+          onclick: () => {
+            const latest = findDoc(doc.id) || doc;
+            if (!String(latest.body || '').trim()) {
+              toast('文档还没有内容');
+              return;
+            }
+            openRecognition(latest);
+          },
+        },
+        '识别实体',
+      ),
       el(
         'button',
         {
@@ -3155,6 +3362,7 @@ window.addEventListener('appinstalled', () => {
 });
 
 applyTheme();
+applyFontSizes();
 if (typeof window.matchMedia === 'function') {
   const media = window.matchMedia('(prefers-color-scheme: dark)');
   const onSchemeChange = () => {

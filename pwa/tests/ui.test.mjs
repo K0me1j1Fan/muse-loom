@@ -459,6 +459,47 @@ assert(!(await tabletPage.evaluate(() => document.documentElement.scrollWidth > 
 await tabletPage.screenshot({ path: SHOTS + '20-tablet.png' });
 await tabletContext.close();
 
+// document recognition proposes editable entities before writing data
+const recognitionContext = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 1,
+  serviceWorkers: 'block',
+  locale: 'zh-CN',
+});
+const recognitionPage = await recognitionContext.newPage();
+await recognitionContext.addInitScript(() => localStorage.setItem('muse-loom/onboarding/v1', '1'));
+await recognitionPage.goto(PAGE_URL, { waitUntil: 'networkidle' });
+await openRoom(recognitionPage, '中央书厅');
+await recognitionPage.getByRole('button', { name: /新文档/ }).click();
+await recognitionPage.locator('#doc-title').fill('识别测试');
+await recognitionPage.locator('#doc-body').fill([
+  '彩华医院 重症监护室',
+  '临山镇区',
+  '庭砚走进彩华医院，手里握着名叫咎因的剑。',
+  '庭砚看见林星灿，林星灿说：“先别动。”',
+  '班主任刘枫然赶到临山镇区。',
+].join('\n'));
+await recognitionPage.getByRole('button', { name: '识别实体' }).click();
+await recognitionPage.locator('.recognition-sheet').waitFor();
+await recognitionPage.screenshot({ path: SHOTS + '22-recognition.png' });
+assert((await recognitionPage.locator('.recognition-row').count()) >= 3, 'recognition lists editable candidates');
+const beforeRecognitionEntities = await recognitionPage.evaluate(() => JSON.parse(localStorage.getItem('muse-loom/pwa/v1')).entities.length);
+assert(beforeRecognitionEntities === 0, 'recognition does not write before confirmation');
+const firstProposal = recognitionPage.locator('.recognition-row').first();
+const recognitionRowBox = await firstProposal.boundingBox();
+const recognitionNameBox = await firstProposal.locator('.recognition-name').boundingBox();
+const recognitionTypeBox = await firstProposal.locator('.recognition-type').boundingBox();
+assert(recognitionRowBox.height < 60, 'recognition rows are one-line and compact on mobile: ' + recognitionRowBox.height);
+assert(Math.abs(recognitionNameBox.y - recognitionTypeBox.y) < 5, 'recognition name and type share a horizontal row');
+await firstProposal.locator('.recognition-name').fill('咎因之刃');
+await firstProposal.locator('.recognition-type').selectOption('place');
+await recognitionPage.getByRole('button', { name: '添加选中实体' }).click();
+await recognitionPage.waitForTimeout(150);
+assert(await recognitionPage.getByText('咎因之刃').isVisible(), 'edited recognition candidate is saved');
+const recognizedData = JSON.parse(await recognitionPage.evaluate(() => localStorage.getItem('muse-loom/pwa/v1')));
+assert(recognizedData.entities.some((entity) => entity.name === '咎因之刃' && entity.type === 'place'), 'edited name and type persist');
+await recognitionContext.close();
+
 // Android native file bridge uses system file pickers instead of blob downloads.
 const nativeContext = await browser.newContext({
   viewport: { width: 390, height: 844 },
