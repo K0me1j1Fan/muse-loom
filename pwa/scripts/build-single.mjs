@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const FILES = ['src/core.js', 'src/graph.js', 'src/vault.js', 'src/lobby.js', 'src/app.js'];
+const FILES = ['src/core.js', 'src/graph.js', 'src/vault.js', 'src/lobby.js', 'src/import-doc.js', 'src/app.js'];
 
 function stripModule(source) {
   return source

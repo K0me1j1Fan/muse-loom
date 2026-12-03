@@ -45,11 +45,12 @@ import {
 import { createGraph, loadPositions, savePositions, loadView, saveView } from './graph.js';
 import { lobbyScene } from './lobby.js';
 import { vaultSupported, pickVault, writeFiles, readVault } from './vault.js';
+import { readImportedDocument, applyParagraphIndent, paginateTextByLayout } from './import-doc.js';
 
 const STORAGE_KEY = 'muse-loom/pwa/v1';
 let savedPositions = loadPositions(window.localStorage);
 let savedView = loadView(window.localStorage);
-const APP_VERSION = '0.4.7-pwa';
+const APP_VERSION = '0.4.8-pwa';
 let installPrompt = null;
 
 const THEME_KEY = 'muse-loom/pwa/theme';
@@ -219,6 +220,8 @@ const state = {
   recognitionOpen: false,
   recognitionDocId: null,
   recognitionProposals: [],
+  importOpen: false,
+  importDraft: null,
   installHint:
     /Android/i.test(navigator.userAgent) &&
     !/;\s*wv\)/i.test(navigator.userAgent) &&
@@ -411,7 +414,7 @@ function importJsonNative() {
 
 window.__MUSE_LOOM_IMPORT__ = importJsonText;
 
-function fileImportButton(id, label, onFile, className = 'btn') {
+function fileImportButton(id, label, onFile, className = 'btn', accept = 'application/json,.json') {
   return el(
     'label',
     {
@@ -424,13 +427,100 @@ function fileImportButton(id, label, onFile, className = 'btn') {
     el('input', {
       id,
       type: 'file',
-      accept: 'application/json,.json',
+      accept,
       style: 'position:absolute;inset:0;opacity:0;cursor:pointer',
       onchange: (event) => {
         onFile(event.target.files && event.target.files[0]);
         event.target.value = '';
       },
     }),
+  );
+}
+
+function closeDocumentImport() {
+  state.importOpen = false;
+  state.importDraft = null;
+  const root = document.getElementById('import-root');
+  if (root) root.replaceChildren();
+}
+
+async function beginDocumentImport(file) {
+  if (!file) return;
+  try {
+    const imported = await readImportedDocument(file);
+    state.importDraft = Object.assign({ indent: false }, imported);
+    state.importOpen = true;
+    renderDocumentImport();
+  } catch (error) {
+    toast('导入失败：' + (error && error.message ? error.message : '无法读取文件'));
+  }
+}
+
+function renderDocumentImport() {
+  let root = document.getElementById('import-root');
+  if (!root) {
+    root = el('div', { id: 'import-root' });
+    document.body.append(root);
+  }
+  if (!state.importOpen || !state.importDraft) {
+    root.replaceChildren();
+    return;
+  }
+  const draft = state.importDraft;
+  const folderOptions = foldersOf(state.data);
+  root.replaceChildren(
+    el('div', { class: 'sheet-backdrop', onclick: closeDocumentImport },
+      el('div', { class: 'sheet import-sheet', onclick: (event) => event.stopPropagation() },
+        el('div', { class: 'row' },
+          el('h2', { class: 'grow' }, '导入文本文档'),
+          el('button', { class: 'btn ghost icon-btn', type: 'button', 'aria-label': '关闭', onclick: closeDocumentImport }, '×'),
+        ),
+        el('p', { class: 'meta' }, (draft.extension === 'docx' ? 'DOCX' : 'TXT') + ' · ' + (draft.body.replace(/\s/g, '').length) + ' 字'),
+        el('label', { class: 'field' }, el('span', {}, '文档名'),
+          el('input', {
+            id: 'import-doc-title',
+            value: draft.title,
+            oninput: (event) => { draft.title = event.target.value; },
+          }),
+        ),
+        el('label', { class: 'field' }, el('span', {}, '文件夹'),
+          el('select', { id: 'import-doc-folder' },
+            el('option', { value: '' }, '未分类'),
+            ...folderOptions.map((folder) => el('option', { value: folder.id }, folder.name)),
+          ),
+        ),
+        el('label', { class: 'checkbox-field' },
+          el('input', {
+            id: 'import-auto-indent',
+            type: 'checkbox',
+            checked: draft.indent ? '' : null,
+            onchange: (event) => { draft.indent = event.target.checked; },
+          }),
+          el('span', {}, '自动为普通段落首行缩进两字'),
+        ),
+        el('div', { class: 'import-preview' }, draft.body.slice(0, 180) || '（空）'),
+        el('div', { class: 'row wrap recognition-actions' },
+          el('span', { class: 'grow meta' }, '确认前不会写入项目数据'),
+          el('button', { class: 'btn', type: 'button', onclick: closeDocumentImport }, '取消'),
+          el('button', {
+            class: 'btn primary',
+            type: 'button',
+            onclick: () => {
+              const title = String(document.getElementById('import-doc-title').value || '').trim();
+              if (!title) {
+                toast('先填写文档名');
+                return;
+              }
+              const folderId = document.getElementById('import-doc-folder').value || null;
+              const body = draft.indent ? applyParagraphIndent(draft.body) : draft.body;
+              closeDocumentImport();
+              createDoc(folderId, { title, body });
+              toast('已导入文档');
+            },
+          }, '创建文档'),
+        ),
+      ),
+    ),
   );
 }
 
@@ -664,13 +754,13 @@ function mutate(recipe) {
   saveData();
 }
 
-function createDoc(folderId) {
+function createDoc(folderId, options = {}) {
   const id = uid('doc');
   mutate((data) => {
     data.docs.push({
       id,
-      title: '未命名文档',
-      body: '',
+      title: options.title || '未命名文档',
+      body: options.body || '',
       status: 'draft',
       folderId: folderId || null,
       timelineId: 'tl_main',
@@ -1678,9 +1768,17 @@ function renderWrite() {
     },
     '＋ 新文档',
   );
+  const importDocButton = fileImportButton(
+    'doc-import-file',
+    '导入文档',
+    beginDocumentImport,
+    'btn',
+    '.txt,.docx,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  );
+  const documentActions = el('div', { class: 'page-actions' }, newDocButton, importDocButton);
 
   return [
-    pageHeader('写作', allDocs.length ? allDocs.length + ' 篇文档 · ' + folders.length + ' 个文件夹' : '从第一段开始，慢慢长出一个世界。', newDocButton),
+    pageHeader('写作', allDocs.length ? allDocs.length + ' 篇文档 · ' + folders.length + ' 个文件夹' : '从第一段开始，慢慢长出一个世界。', documentActions),
     el(
       'div',
       { class: 'chips' },
@@ -1807,28 +1905,32 @@ function refreshDocContext(doc) {
   if (latest) current.replaceWith(renderDocContext(latest));
 }
 
-function paginateBook(text, size = 720) {
-  const source = String(text || '');
-  if (!source.trim()) return [''];
-  const pages = [];
-  let current = '';
-  for (const paragraph of source.split(/\n{2,}/)) {
-    if (current && current.length + paragraph.length + 2 > size) {
-      pages.push(current);
-      current = '';
-    }
-    current += (current ? '\n\n' : '') + paragraph;
-    while (current.length > size * 1.4) {
-      pages.push(current.slice(0, size));
-      current = current.slice(size);
-    }
-  }
-  if (current) pages.push(current);
-  return pages.length ? pages : [''];
+function bookPageMetrics() {
+  const mobile = window.matchMedia('(max-width: 760px)').matches;
+  const view = document.getElementById('view');
+  const viewWidth = view ? view.clientWidth : Math.min(760, window.innerWidth);
+  const pageWidth = mobile ? Math.max(220, viewWidth - 44) : Math.max(240, (viewWidth - 60) / 2);
+  const charsPerLine = Math.max(8, Math.floor((pageWidth - 44) / (state.editorFontSize * 0.95)));
+  const contentHeight = mobile ? 420 : 520;
+  const linesPerPage = Math.max(4, Math.floor(contentHeight / (state.editorFontSize * 1.9)));
+  return { charsPerLine, linesPerPage };
+}
+
+function paginateBook(text) {
+  const metrics = bookPageMetrics();
+  return paginateTextByLayout(text, metrics.charsPerLine, metrics.linesPerPage);
+}
+
+function replaceBookPage(body, pageIndex, value) {
+  const pages = paginateBook(body || '');
+  const index = Math.min(Math.max(0, pageIndex), pages.length - 1);
+  pages[index] = value;
+  return pages.join('');
 }
 
 function renderEditor(doc) {
-  const chars = (doc.body || '').replace(/\s/g, '').length;
+  const latestDoc = findDoc(doc.id) || doc;
+  const chars = (latestDoc.body || '').replace(/\s/g, '').length;
   const updateSaveStatus = (bodyText) => {
     const stats = document.getElementById('doc-stats');
     if (!stats) return;
@@ -1838,7 +1940,7 @@ function renderEditor(doc) {
   const titleInput = el('input', {
     class: 'editor-title',
     id: 'doc-title',
-    value: doc.title,
+    value: latestDoc.title,
     placeholder: '标题',
     oninput: (event) => {
       mutate((data) => {
@@ -1848,30 +1950,14 @@ function renderEditor(doc) {
           target.updatedAt = nowIso();
         }
       });
-      updateSaveStatus(doc.body || '');
+      const coverTitle = document.querySelector('.page-cover-title');
+      if (coverTitle) coverTitle.textContent = event.target.value || '未命名文档';
+      const mobileTitle = document.querySelector('.mobile-cover b');
+      if (mobileTitle) mobileTitle.textContent = event.target.value || '未命名文档';
+      updateSaveStatus(latestDoc.body || '');
     },
   });
-  const bodyInput = el('textarea', {
-    class: 'editor-body',
-    id: 'doc-body',
-    value: doc.body || '',
-    placeholder: '在这里写下第一段。',
-    oninput: (event) => {
-      mutate((data) => {
-        const target = data.docs.find((item) => item.id === doc.id);
-        if (target) {
-          target.body = event.target.value;
-          target.updatedAt = nowIso();
-        }
-      });
-      updateSaveStatus(event.target.value);
-      if (state.contextOpen) {
-        clearTimeout(renderEditor.contextTimer);
-        renderEditor.contextTimer = setTimeout(() => refreshDocContext(doc), 450);
-      }
-    },
-  });
-  const pages = paginateBook(doc.body || '');
+  const pages = paginateBook(latestDoc.body || '');
   if (state.bookDocId !== doc.id) {
     state.bookDocId = doc.id;
     state.bookPage = 0;
@@ -1879,20 +1965,62 @@ function renderEditor(doc) {
   state.bookPage = Math.min(Math.max(0, state.bookPage), pages.length - 1);
   const pageIndex = state.bookPage;
   const pageText = pages[pageIndex] || '';
+  const bodyInput = el('textarea', {
+    class: 'editor-body page-editor',
+    id: 'doc-body',
+    value: pageText,
+    placeholder: pageIndex === 0 ? '在这里写下第一页。' : '继续写这一页。',
+    oninput: (event) => {
+      let nextBody = latestDoc.body || '';
+      mutate((data) => {
+        const target = data.docs.find((item) => item.id === doc.id);
+        if (target) {
+          nextBody = replaceBookPage(target.body, pageIndex, event.target.value);
+          target.body = nextBody;
+          target.updatedAt = nowIso();
+        }
+      });
+      updateSaveStatus(nextBody);
+      const nextPageCount = paginateBook(nextBody).length;
+      const pageTotal = document.getElementById('book-page-total');
+      if (pageTotal) pageTotal.textContent = '第 ' + (pageIndex + 1) + ' / ' + nextPageCount + ' 页';
+      const nextButton = document.getElementById('book-next');
+      if (nextButton) nextButton.disabled = pageIndex >= nextPageCount - 1;
+      if (state.contextOpen) {
+        clearTimeout(renderEditor.contextTimer);
+        renderEditor.contextTimer = setTimeout(() => refreshDocContext(doc), 450);
+      }
+    },
+  });
   const preview = state.preview
-    ? el('div', { class: 'preview', html: renderMarkdown(doc.body) || '<p class="meta">还没有内容。</p>' })
+    ? el('div', { class: 'preview page-preview', html: renderMarkdown(pageText) || '<p class="meta">这一页还空着。</p>' })
     : bodyInput;
+  const cover = el('div', { class: 'page-cover' },
+    el('span', { class: 'meta' }, '文档'),
+    el('h2', { class: 'page-cover-title' }, latestDoc.title || '未命名文档'),
+    el('div', { class: 'cover-rule' }),
+    el('p', {}, '作者：未填写'),
+    el('span', { class: 'meta' }, pages.length + ' 页'),
+  );
+  const leftPage = pageIndex === 0
+    ? el('div', { class: 'book-page left book-cover-page' }, cover)
+    : el('div', { class: 'book-page left' },
+        el('div', { class: 'book-page-label' }, '第 ' + pageIndex + ' 页'),
+        el('div', { class: 'book-page-body', html: renderMarkdown(pages[pageIndex - 1] || '') || '<p class="meta">这一页还空着。</p>' }),
+      );
   const book = el(
     'div',
     { class: 'book' },
+    leftPage,
     el(
       'div',
-      { class: 'book-page left' },
-      el('div', { class: 'book-page-body', html: renderMarkdown(pageText) || '<p class="meta">这一页还空着。</p>' }),
-    ),
-    el(
-      'div',
-      { class: 'book-page right' },
+      { class: 'book-page right book-edit-page' },
+      pageIndex === 0 ? el('div', { class: 'mobile-cover' },
+        el('span', { class: 'meta' }, '文档'),
+        el('b', {}, latestDoc.title || '未命名文档'),
+        el('span', { class: 'meta' }, '作者：未填写'),
+      ) : null,
+      el('div', { class: 'book-page-label' }, '第 ' + (pageIndex + 1) + ' 页'),
       titleInput,
       preview,
     ),
@@ -1901,19 +2029,26 @@ function renderEditor(doc) {
     'div',
     { class: 'book-controls' },
     el('button', {
+      id: 'book-prev',
       class: 'btn ghost icon-btn',
       type: 'button',
       'aria-label': '上一页',
       disabled: pageIndex <= 0 ? '' : null,
       onclick: () => { state.bookPage = Math.max(0, pageIndex - 1); render(); },
     }, '‹'),
-    el('span', { class: 'meta' }, '第 ' + (pageIndex + 1) + ' / ' + pages.length + ' 页'),
+    el('span', { class: 'meta', id: 'book-page-total' }, '第 ' + (pageIndex + 1) + ' / ' + pages.length + ' 页'),
     el('button', {
+      id: 'book-next',
       class: 'btn ghost icon-btn',
       type: 'button',
       'aria-label': '下一页',
       disabled: pageIndex >= pages.length - 1 ? '' : null,
-      onclick: () => { state.bookPage = Math.min(pages.length - 1, pageIndex + 1); render(); },
+      onclick: () => {
+        const current = findDoc(doc.id) || doc;
+        const latestPages = paginateBook(current.body || '');
+        state.bookPage = Math.min(latestPages.length - 1, pageIndex + 1);
+        render();
+      },
     }, '›'),
   );
 
@@ -1993,23 +2128,24 @@ function renderEditor(doc) {
           class: 'btn',
           type: 'button',
           onclick: () => {
-            const blob = new Blob(['# ' + doc.title + '\n\n' + (doc.body || '') + '\n'], {
+            const current = findDoc(doc.id) || doc;
+            const blob = new Blob(['# ' + current.title + '\n\n' + (current.body || '') + '\n'], {
               type: 'text/markdown;charset=utf-8',
             });
             const url = URL.createObjectURL(blob);
-            const anchor = el('a', { href: url, download: (doc.title || '未命名文档') + '.md' });
+            const anchor = el('a', { href: url, download: (current.title || '未命名文档') + '.md' });
             document.body.append(anchor);
             anchor.click();
             anchor.remove();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
-            toast('已导出 ' + doc.title + '.md');
+            toast('已导出 ' + current.title + '.md');
           },
         },
         '导出 md',
       ),
       el('button', { class: 'btn danger', type: 'button', onclick: () => softDelete('doc', doc.id) }, '删除'),
     ),
-    state.contextOpen ? renderDocContext(doc) : null,
+    state.contextOpen ? renderDocContext(findDoc(doc.id) || doc) : null,
   ];
 }
 

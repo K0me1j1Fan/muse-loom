@@ -1,8 +1,8 @@
 {
-  "version": "0.4.7",
-  "notes": "文档识别可反推并确认角色、地点、物品等实体；设置支持独立调节编辑与预览字号",
+  "version": "0.4.8",
+  "notes": "写作页支持 TXT/DOCX 导入与自动缩进；双页编辑改为固定页框、第一页封面和按字号自动分页",
   "page": "https://k0me1j1fan.github.io/muse-loom/",
-  "android": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.7/MuseLoom-android-0.4.7.apk",
-  "windows": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.7/MuseLoom-Setup-0.4.7.exe",
-  "linux": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.7/MuseLoom-0.4.7-x86_64.AppImage"
+  "android": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.8/MuseLoom-android-0.4.8.apk",
+  "windows": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.8/MuseLoom-Setup-0.4.8.exe",
+  "linux": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.8/MuseLoom-0.4.8-x86_64.AppImage"
 }

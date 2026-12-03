@@ -174,6 +174,8 @@ body {
 .page-head-copy { min-width: 0; }
 .page-head h1 { margin: 0; font-size: 25px; line-height: 1.25; letter-spacing: 0; }
 .page-head p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+.page-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+.page-actions .btn { white-space: nowrap; }
 .content-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .content-grid > .card,
 .content-grid > .list-item { margin-bottom: 0; }
@@ -524,7 +526,9 @@ label.field span { display: block; font-size: 12px; color: var(--muted); margin-
   background: var(--layer);
 }
 .sheet h2 { margin: 0; font-size: 18px; }
+.sheet .row > h2 { flex: 1 1 auto; min-width: max-content; white-space: nowrap; }
 .sheet input, .sheet .btn { width: 100%; margin-top: 8px; }
+.sheet .row > .btn.icon-btn { width: 38px; min-width: 38px; flex: 0 0 38px; margin-top: 0; }
 .font-setting { margin-top: 12px; display: grid; gap: 4px; }
 .font-setting .row { display: flex; align-items: center; }
 .font-setting output { color: var(--brand); font-size: 12px; }
@@ -537,6 +541,10 @@ label.field span { display: block; font-size: 12px; color: var(--muted); margin-
 .recognition-row .recognition-name, .recognition-row .recognition-type { min-height: 34px; margin: 0; padding: 5px 8px; }
 .recognition-confidence { align-self: center; white-space: nowrap; }
 .recognition-actions { margin-top: 12px; justify-content: flex-end; }
+.import-sheet { width: min(560px, 100%); }
+.checkbox-field { display: flex; align-items: center; gap: 9px; min-height: 42px; margin: 4px 0 10px; font-size: 13px; cursor: pointer; }
+.checkbox-field input { width: 18px; height: 18px; margin: 0; padding: 0; flex: 0 0 auto; }
+.import-preview { max-height: 140px; overflow: auto; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--layer-2); color: var(--muted); font-family: "Songti SC", "Noto Serif SC", serif; font-size: 13px; line-height: 1.8; white-space: pre-wrap; }
 @media (min-width: 680px) {
   .recognition-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -666,6 +674,7 @@ label.field span { display: block; font-size: 12px; color: var(--muted); margin-
   gap: 0;
   border: 1px solid var(--border);
   border-radius: 16px;
+  height: 620px;
   overflow: hidden;
   background: var(--layer);
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.12);
@@ -683,24 +692,40 @@ label.field span { display: block; font-size: 12px; color: var(--muted); margin-
   z-index: 2;
 }
 .book-page {
-  min-height: 58vh;
+  height: 620px;
+  min-height: 620px;
   padding: 22px 22px 26px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background:
     repeating-linear-gradient(0deg, transparent 0 27px, rgba(120, 88, 52, 0.06) 27px 28px),
     linear-gradient(180deg, var(--layer), var(--layer-2));
 }
 .book-page.left { border-right: 1px solid var(--border); }
+.book-page-label { flex: 0 0 auto; margin-bottom: 6px; color: var(--muted); font-size: 10px; text-align: right; letter-spacing: 0.04em; }
 .book-page-body { font-size: 15px; line-height: 1.9; }
 .book-page-body h1, .book-page-body h2 { font-size: 18px; }
 .book-page .editor-title { width: 100%; margin-bottom: 8px; }
-.book-page .editor-body { min-height: 44vh; border: 0; background: transparent; padding: 0; box-shadow: none; }
-.book-page .preview { min-height: 44vh; }
+.book-page .editor-body { flex: 1 1 auto; min-height: 0; height: auto; overflow-y: auto; border: 0; background: transparent; padding: 0; box-shadow: none; resize: none; }
+.book-page .preview { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.book-page-body { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.book-cover-page { justify-content: center; align-items: center; text-align: center; background: linear-gradient(160deg, var(--layer), color-mix(in srgb, var(--brand) 10%, var(--layer-2))); }
+.page-cover { width: min(82%, 360px); padding: 28px 20px; border: 1px solid var(--border); border-radius: 6px; background: color-mix(in srgb, var(--layer) 88%, transparent); }
+.page-cover h2 { margin: 16px 0; font-family: "Songti SC", "Noto Serif SC", serif; font-size: 30px; line-height: 1.35; overflow-wrap: anywhere; }
+.page-cover p { margin: 20px 0; color: var(--muted); font-size: 13px; }
+.cover-rule { width: 44px; height: 1px; margin: 0 auto; background: var(--brand); }
+.mobile-cover { display: none; }
 .book-controls { display: flex; justify-content: center; align-items: center; gap: 12px; padding: 4px 0 2px; }
 @media (max-width: 760px) {
   .book { grid-template-columns: 1fr; }
   .book::before { display: none; }
   .book-page.left { display: none; }
-  .book-page { min-height: 52vh; padding: 16px; }
+  .book { height: 560px; }
+  .book-page { height: 560px; min-height: 560px; padding: 16px; }
+  .mobile-cover { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px dashed var(--border); }
+  .mobile-cover b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: "Songti SC", "Noto Serif SC", serif; }
+  .book-page .editor-title { font-size: 18px; padding-bottom: 6px; }
 }
 
 
@@ -807,7 +832,6 @@ label.field span { display: block; font-size: 12px; color: var(--muted); margin-
 .side-status { margin: 12px 10px 0; color: var(--muted); font-size: 10px; }
 
 @media (max-width: 760px) {
-  .book-controls { display: none; }
   .page-head h1 { font-size: 23px; }
   .page-head .btn { white-space: nowrap; }
 }
@@ -867,7 +891,7 @@ label.field span { display: block; font-size: 12px; color: var(--muted); margin-
       <header id="appbar">
         <div id="appbar-title">
           <span id="brand">织灵</span>
-          <span id="version" class="badge">v0.4.7-pwa</span>
+          <span id="version" class="badge">v0.4.8-pwa</span>
         </div>
         <div id="appbar-actions"></div>
       </header>
@@ -2305,7 +2329,178 @@ function lobbyScene({ style = 'euro', stats = {} }) {
 }
 
 
+/* src/import-doc.js */
+const MAX_IMPORT_BYTES = 8 * 1024 * 1024;
+const MAX_DOCX_XML_BYTES = 32 * 1024 * 1024;
+
+function readU16(view, offset) {
+  return view.getUint16(offset, true);
+}
+
+function readU32(view, offset) {
+  return view.getUint32(offset, true);
+}
+
+function findEndOfCentralDirectory(view) {
+  const start = Math.max(0, view.byteLength - 22 - 0xffff);
+  for (let offset = view.byteLength - 22; offset >= start; offset -= 1) {
+    if (readU32(view, offset) === 0x06054b50) return offset;
+  }
+  throw new Error('DOCX 压缩目录损坏');
+}
+
+function findZipEntry(buffer, targetName) {
+  const view = new DataView(buffer);
+  const decoder = new TextDecoder('utf-8');
+  const eocd = findEndOfCentralDirectory(view);
+  const count = readU16(view, eocd + 10);
+  let offset = readU32(view, eocd + 16);
+  for (let index = 0; index < count; index += 1) {
+    if (readU32(view, offset) !== 0x02014b50) throw new Error('DOCX 文件索引损坏');
+    const method = readU16(view, offset + 10);
+    const compressedSize = readU32(view, offset + 20);
+    const uncompressedSize = readU32(view, offset + 24);
+    const nameLength = readU16(view, offset + 28);
+    const extraLength = readU16(view, offset + 30);
+    const commentLength = readU16(view, offset + 32);
+    const localOffset = readU32(view, offset + 42);
+    const name = decoder.decode(new Uint8Array(buffer, offset + 46, nameLength));
+    if (name === targetName) {
+      if (uncompressedSize > MAX_DOCX_XML_BYTES) throw new Error('DOCX 正文过大');
+      const localNameLength = readU16(view, localOffset + 26);
+      const localExtraLength = readU16(view, localOffset + 28);
+      const dataOffset = localOffset + 30 + localNameLength + localExtraLength;
+      return {
+        method,
+        compressed: new Uint8Array(buffer, dataOffset, compressedSize),
+      };
+    }
+    offset += 46 + nameLength + extraLength + commentLength;
+  }
+  throw new Error('DOCX 缺少正文文件');
+}
+
+async function inflateRaw(bytes) {
+  if (typeof DecompressionStream !== 'function') throw new Error('当前浏览器不支持 DOCX 解压');
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+function decodeXmlEntities(value) {
+  return value
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&')
+    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)));
+}
+
+function paragraphText(xml) {
+  let output = '';
+  const tokens = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:(?:tab|br|cr)(?:\s[^>]*)?\/>/g;
+  for (const match of xml.matchAll(tokens)) {
+    if (match[1] !== undefined) output += decodeXmlEntities(match[1]);
+    else if (/^<w:tab/.test(match[0])) output += '\t';
+    else output += '\n';
+  }
+  return output;
+}
+
+function normalizeImportedText(text) {
+  return String(text || '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/\u0000/g, '')
+    .replace(/[ \t]+$/gm, '')
+    .replace(/^\n+|\n+$/g, '');
+}
+
+function applyParagraphIndent(text) {
+  let fenced = false;
+  return normalizeImportedText(text).split('\n').map((line) => {
+    if (/^\s*```/.test(line)) {
+      fenced = !fenced;
+      return line;
+    }
+    if (fenced || !line.trim()) return line;
+    if (/^\s*(#{1,6}\s|>|[-*+]\s|\d+[.)]\s)/.test(line)) return line;
+    if (/^[\u3000\t ]{1,}/.test(line)) return line;
+    return '\u3000\u3000' + line;
+  }).join('\n');
+}
+
+function paginateTextByLayout(text, charsPerLine, linesPerPage) {
+  const source = String(text || '');
+  if (!source) return [''];
+  const columns = Math.max(1, Math.floor(Number(charsPerLine) || 1));
+  const rows = Math.max(1, Math.floor(Number(linesPerPage) || 1));
+  const lineStarts = [0];
+  let column = 0;
+  for (let index = 1; index < source.length; index += 1) {
+    const previous = source[index - 1];
+    if (previous === '\n') {
+      lineStarts.push(index);
+      column = 0;
+    } else {
+      column += 1;
+      if (column >= columns) {
+        lineStarts.push(index);
+        column = 0;
+      }
+    }
+  }
+  const boundaries = [];
+  for (let index = 0; index < lineStarts.length; index += rows) boundaries.push(lineStarts[index]);
+  boundaries.push(source.length);
+  const pages = [];
+  for (let index = 0; index < boundaries.length - 1; index += 1) {
+    pages.push(source.slice(boundaries[index], boundaries[index + 1]));
+  }
+  return pages.length ? pages : [''];
+}
+
+async function parseDocxBuffer(buffer) {
+  const entry = findZipEntry(buffer, 'word/document.xml');
+  const xmlBytes = entry.method === 0 ? entry.compressed : await inflateRaw(entry.compressed);
+  const xml = new TextDecoder('utf-8').decode(xmlBytes);
+  const paragraphs = xml.match(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g) || [];
+  return normalizeImportedText(paragraphs.map(paragraphText).join('\n'));
+}
+
+function decodeTextFile(buffer) {
+  const bytes = new Uint8Array(buffer);
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes.subarray(2));
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes.subarray(2));
+  const utf8 = new TextDecoder('utf-8').decode(bytes);
+  if (utf8.indexOf('\ufffd') < 0) return utf8;
+  try {
+    return new TextDecoder('gb18030').decode(bytes);
+  } catch (error) {
+    return utf8;
+  }
+}
+
+async function readImportedDocument(file) {
+  const name = String(file && file.name || '');
+  const extension = ((/\.([^.]+)$/.exec(name) || [])[1] || '').toLowerCase();
+  if (extension !== 'txt' && extension !== 'docx') throw new Error('仅支持 TXT 或 DOCX 文件');
+  if (file.size > MAX_IMPORT_BYTES) throw new Error('文件超过 8 MB');
+  const buffer = await file.arrayBuffer();
+  const body = extension === 'docx' ? await parseDocxBuffer(buffer) : normalizeImportedText(decodeTextFile(buffer));
+  if (!body.trim()) throw new Error('文件中没有可导入的文字');
+  return {
+    title: name.replace(/\.[^.]+$/, '').trim() || '导入文档',
+    body,
+    extension,
+  };
+}
+
+export { MAX_IMPORT_BYTES };
+
+
 /* src/app.js */
+
 
 
 
@@ -2314,7 +2509,7 @@ function lobbyScene({ style = 'euro', stats = {} }) {
 const STORAGE_KEY = 'muse-loom/pwa/v1';
 let savedPositions = loadPositions(window.localStorage);
 let savedView = loadView(window.localStorage);
-const APP_VERSION = '0.4.7-pwa';
+const APP_VERSION = '0.4.8-pwa';
 let installPrompt = null;
 
 const THEME_KEY = 'muse-loom/pwa/theme';
@@ -2484,6 +2679,8 @@ const state = {
   recognitionOpen: false,
   recognitionDocId: null,
   recognitionProposals: [],
+  importOpen: false,
+  importDraft: null,
   installHint:
     /Android/i.test(navigator.userAgent) &&
     !/;\s*wv\)/i.test(navigator.userAgent) &&
@@ -2676,7 +2873,7 @@ function importJsonNative() {
 
 window.__MUSE_LOOM_IMPORT__ = importJsonText;
 
-function fileImportButton(id, label, onFile, className = 'btn') {
+function fileImportButton(id, label, onFile, className = 'btn', accept = 'application/json,.json') {
   return el(
     'label',
     {
@@ -2689,13 +2886,100 @@ function fileImportButton(id, label, onFile, className = 'btn') {
     el('input', {
       id,
       type: 'file',
-      accept: 'application/json,.json',
+      accept,
       style: 'position:absolute;inset:0;opacity:0;cursor:pointer',
       onchange: (event) => {
         onFile(event.target.files && event.target.files[0]);
         event.target.value = '';
       },
     }),
+  );
+}
+
+function closeDocumentImport() {
+  state.importOpen = false;
+  state.importDraft = null;
+  const root = document.getElementById('import-root');
+  if (root) root.replaceChildren();
+}
+
+async function beginDocumentImport(file) {
+  if (!file) return;
+  try {
+    const imported = await readImportedDocument(file);
+    state.importDraft = Object.assign({ indent: false }, imported);
+    state.importOpen = true;
+    renderDocumentImport();
+  } catch (error) {
+    toast('导入失败：' + (error && error.message ? error.message : '无法读取文件'));
+  }
+}
+
+function renderDocumentImport() {
+  let root = document.getElementById('import-root');
+  if (!root) {
+    root = el('div', { id: 'import-root' });
+    document.body.append(root);
+  }
+  if (!state.importOpen || !state.importDraft) {
+    root.replaceChildren();
+    return;
+  }
+  const draft = state.importDraft;
+  const folderOptions = foldersOf(state.data);
+  root.replaceChildren(
+    el('div', { class: 'sheet-backdrop', onclick: closeDocumentImport },
+      el('div', { class: 'sheet import-sheet', onclick: (event) => event.stopPropagation() },
+        el('div', { class: 'row' },
+          el('h2', { class: 'grow' }, '导入文本文档'),
+          el('button', { class: 'btn ghost icon-btn', type: 'button', 'aria-label': '关闭', onclick: closeDocumentImport }, '×'),
+        ),
+        el('p', { class: 'meta' }, (draft.extension === 'docx' ? 'DOCX' : 'TXT') + ' · ' + (draft.body.replace(/\s/g, '').length) + ' 字'),
+        el('label', { class: 'field' }, el('span', {}, '文档名'),
+          el('input', {
+            id: 'import-doc-title',
+            value: draft.title,
+            oninput: (event) => { draft.title = event.target.value; },
+          }),
+        ),
+        el('label', { class: 'field' }, el('span', {}, '文件夹'),
+          el('select', { id: 'import-doc-folder' },
+            el('option', { value: '' }, '未分类'),
+            ...folderOptions.map((folder) => el('option', { value: folder.id }, folder.name)),
+          ),
+        ),
+        el('label', { class: 'checkbox-field' },
+          el('input', {
+            id: 'import-auto-indent',
+            type: 'checkbox',
+            checked: draft.indent ? '' : null,
+            onchange: (event) => { draft.indent = event.target.checked; },
+          }),
+          el('span', {}, '自动为普通段落首行缩进两字'),
+        ),
+        el('div', { class: 'import-preview' }, draft.body.slice(0, 180) || '（空）'),
+        el('div', { class: 'row wrap recognition-actions' },
+          el('span', { class: 'grow meta' }, '确认前不会写入项目数据'),
+          el('button', { class: 'btn', type: 'button', onclick: closeDocumentImport }, '取消'),
+          el('button', {
+            class: 'btn primary',
+            type: 'button',
+            onclick: () => {
+              const title = String(document.getElementById('import-doc-title').value || '').trim();
+              if (!title) {
+                toast('先填写文档名');
+                return;
+              }
+              const folderId = document.getElementById('import-doc-folder').value || null;
+              const body = draft.indent ? applyParagraphIndent(draft.body) : draft.body;
+              closeDocumentImport();
+              createDoc(folderId, { title, body });
+              toast('已导入文档');
+            },
+          }, '创建文档'),
+        ),
+      ),
+    ),
   );
 }
 
@@ -2929,13 +3213,13 @@ function mutate(recipe) {
   saveData();
 }
 
-function createDoc(folderId) {
+function createDoc(folderId, options = {}) {
   const id = uid('doc');
   mutate((data) => {
     data.docs.push({
       id,
-      title: '未命名文档',
-      body: '',
+      title: options.title || '未命名文档',
+      body: options.body || '',
       status: 'draft',
       folderId: folderId || null,
       timelineId: 'tl_main',
@@ -3943,9 +4227,17 @@ function renderWrite() {
     },
     '＋ 新文档',
   );
+  const importDocButton = fileImportButton(
+    'doc-import-file',
+    '导入文档',
+    beginDocumentImport,
+    'btn',
+    '.txt,.docx,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  );
+  const documentActions = el('div', { class: 'page-actions' }, newDocButton, importDocButton);
 
   return [
-    pageHeader('写作', allDocs.length ? allDocs.length + ' 篇文档 · ' + folders.length + ' 个文件夹' : '从第一段开始，慢慢长出一个世界。', newDocButton),
+    pageHeader('写作', allDocs.length ? allDocs.length + ' 篇文档 · ' + folders.length + ' 个文件夹' : '从第一段开始，慢慢长出一个世界。', documentActions),
     el(
       'div',
       { class: 'chips' },
@@ -4072,28 +4364,32 @@ function refreshDocContext(doc) {
   if (latest) current.replaceWith(renderDocContext(latest));
 }
 
-function paginateBook(text, size = 720) {
-  const source = String(text || '');
-  if (!source.trim()) return [''];
-  const pages = [];
-  let current = '';
-  for (const paragraph of source.split(/\n{2,}/)) {
-    if (current && current.length + paragraph.length + 2 > size) {
-      pages.push(current);
-      current = '';
-    }
-    current += (current ? '\n\n' : '') + paragraph;
-    while (current.length > size * 1.4) {
-      pages.push(current.slice(0, size));
-      current = current.slice(size);
-    }
-  }
-  if (current) pages.push(current);
-  return pages.length ? pages : [''];
+function bookPageMetrics() {
+  const mobile = window.matchMedia('(max-width: 760px)').matches;
+  const view = document.getElementById('view');
+  const viewWidth = view ? view.clientWidth : Math.min(760, window.innerWidth);
+  const pageWidth = mobile ? Math.max(220, viewWidth - 44) : Math.max(240, (viewWidth - 60) / 2);
+  const charsPerLine = Math.max(8, Math.floor((pageWidth - 44) / (state.editorFontSize * 0.95)));
+  const contentHeight = mobile ? 420 : 520;
+  const linesPerPage = Math.max(4, Math.floor(contentHeight / (state.editorFontSize * 1.9)));
+  return { charsPerLine, linesPerPage };
+}
+
+function paginateBook(text) {
+  const metrics = bookPageMetrics();
+  return paginateTextByLayout(text, metrics.charsPerLine, metrics.linesPerPage);
+}
+
+function replaceBookPage(body, pageIndex, value) {
+  const pages = paginateBook(body || '');
+  const index = Math.min(Math.max(0, pageIndex), pages.length - 1);
+  pages[index] = value;
+  return pages.join('');
 }
 
 function renderEditor(doc) {
-  const chars = (doc.body || '').replace(/\s/g, '').length;
+  const latestDoc = findDoc(doc.id) || doc;
+  const chars = (latestDoc.body || '').replace(/\s/g, '').length;
   const updateSaveStatus = (bodyText) => {
     const stats = document.getElementById('doc-stats');
     if (!stats) return;
@@ -4103,7 +4399,7 @@ function renderEditor(doc) {
   const titleInput = el('input', {
     class: 'editor-title',
     id: 'doc-title',
-    value: doc.title,
+    value: latestDoc.title,
     placeholder: '标题',
     oninput: (event) => {
       mutate((data) => {
@@ -4113,30 +4409,14 @@ function renderEditor(doc) {
           target.updatedAt = nowIso();
         }
       });
-      updateSaveStatus(doc.body || '');
+      const coverTitle = document.querySelector('.page-cover-title');
+      if (coverTitle) coverTitle.textContent = event.target.value || '未命名文档';
+      const mobileTitle = document.querySelector('.mobile-cover b');
+      if (mobileTitle) mobileTitle.textContent = event.target.value || '未命名文档';
+      updateSaveStatus(latestDoc.body || '');
     },
   });
-  const bodyInput = el('textarea', {
-    class: 'editor-body',
-    id: 'doc-body',
-    value: doc.body || '',
-    placeholder: '在这里写下第一段。',
-    oninput: (event) => {
-      mutate((data) => {
-        const target = data.docs.find((item) => item.id === doc.id);
-        if (target) {
-          target.body = event.target.value;
-          target.updatedAt = nowIso();
-        }
-      });
-      updateSaveStatus(event.target.value);
-      if (state.contextOpen) {
-        clearTimeout(renderEditor.contextTimer);
-        renderEditor.contextTimer = setTimeout(() => refreshDocContext(doc), 450);
-      }
-    },
-  });
-  const pages = paginateBook(doc.body || '');
+  const pages = paginateBook(latestDoc.body || '');
   if (state.bookDocId !== doc.id) {
     state.bookDocId = doc.id;
     state.bookPage = 0;
@@ -4144,20 +4424,62 @@ function renderEditor(doc) {
   state.bookPage = Math.min(Math.max(0, state.bookPage), pages.length - 1);
   const pageIndex = state.bookPage;
   const pageText = pages[pageIndex] || '';
+  const bodyInput = el('textarea', {
+    class: 'editor-body page-editor',
+    id: 'doc-body',
+    value: pageText,
+    placeholder: pageIndex === 0 ? '在这里写下第一页。' : '继续写这一页。',
+    oninput: (event) => {
+      let nextBody = latestDoc.body || '';
+      mutate((data) => {
+        const target = data.docs.find((item) => item.id === doc.id);
+        if (target) {
+          nextBody = replaceBookPage(target.body, pageIndex, event.target.value);
+          target.body = nextBody;
+          target.updatedAt = nowIso();
+        }
+      });
+      updateSaveStatus(nextBody);
+      const nextPageCount = paginateBook(nextBody).length;
+      const pageTotal = document.getElementById('book-page-total');
+      if (pageTotal) pageTotal.textContent = '第 ' + (pageIndex + 1) + ' / ' + nextPageCount + ' 页';
+      const nextButton = document.getElementById('book-next');
+      if (nextButton) nextButton.disabled = pageIndex >= nextPageCount - 1;
+      if (state.contextOpen) {
+        clearTimeout(renderEditor.contextTimer);
+        renderEditor.contextTimer = setTimeout(() => refreshDocContext(doc), 450);
+      }
+    },
+  });
   const preview = state.preview
-    ? el('div', { class: 'preview', html: renderMarkdown(doc.body) || '<p class="meta">还没有内容。</p>' })
+    ? el('div', { class: 'preview page-preview', html: renderMarkdown(pageText) || '<p class="meta">这一页还空着。</p>' })
     : bodyInput;
+  const cover = el('div', { class: 'page-cover' },
+    el('span', { class: 'meta' }, '文档'),
+    el('h2', { class: 'page-cover-title' }, latestDoc.title || '未命名文档'),
+    el('div', { class: 'cover-rule' }),
+    el('p', {}, '作者：未填写'),
+    el('span', { class: 'meta' }, pages.length + ' 页'),
+  );
+  const leftPage = pageIndex === 0
+    ? el('div', { class: 'book-page left book-cover-page' }, cover)
+    : el('div', { class: 'book-page left' },
+        el('div', { class: 'book-page-label' }, '第 ' + pageIndex + ' 页'),
+        el('div', { class: 'book-page-body', html: renderMarkdown(pages[pageIndex - 1] || '') || '<p class="meta">这一页还空着。</p>' }),
+      );
   const book = el(
     'div',
     { class: 'book' },
+    leftPage,
     el(
       'div',
-      { class: 'book-page left' },
-      el('div', { class: 'book-page-body', html: renderMarkdown(pageText) || '<p class="meta">这一页还空着。</p>' }),
-    ),
-    el(
-      'div',
-      { class: 'book-page right' },
+      { class: 'book-page right book-edit-page' },
+      pageIndex === 0 ? el('div', { class: 'mobile-cover' },
+        el('span', { class: 'meta' }, '文档'),
+        el('b', {}, latestDoc.title || '未命名文档'),
+        el('span', { class: 'meta' }, '作者：未填写'),
+      ) : null,
+      el('div', { class: 'book-page-label' }, '第 ' + (pageIndex + 1) + ' 页'),
       titleInput,
       preview,
     ),
@@ -4166,19 +4488,26 @@ function renderEditor(doc) {
     'div',
     { class: 'book-controls' },
     el('button', {
+      id: 'book-prev',
       class: 'btn ghost icon-btn',
       type: 'button',
       'aria-label': '上一页',
       disabled: pageIndex <= 0 ? '' : null,
       onclick: () => { state.bookPage = Math.max(0, pageIndex - 1); render(); },
     }, '‹'),
-    el('span', { class: 'meta' }, '第 ' + (pageIndex + 1) + ' / ' + pages.length + ' 页'),
+    el('span', { class: 'meta', id: 'book-page-total' }, '第 ' + (pageIndex + 1) + ' / ' + pages.length + ' 页'),
     el('button', {
+      id: 'book-next',
       class: 'btn ghost icon-btn',
       type: 'button',
       'aria-label': '下一页',
       disabled: pageIndex >= pages.length - 1 ? '' : null,
-      onclick: () => { state.bookPage = Math.min(pages.length - 1, pageIndex + 1); render(); },
+      onclick: () => {
+        const current = findDoc(doc.id) || doc;
+        const latestPages = paginateBook(current.body || '');
+        state.bookPage = Math.min(latestPages.length - 1, pageIndex + 1);
+        render();
+      },
     }, '›'),
   );
 
@@ -4258,23 +4587,24 @@ function renderEditor(doc) {
           class: 'btn',
           type: 'button',
           onclick: () => {
-            const blob = new Blob(['# ' + doc.title + '\n\n' + (doc.body || '') + '\n'], {
+            const current = findDoc(doc.id) || doc;
+            const blob = new Blob(['# ' + current.title + '\n\n' + (current.body || '') + '\n'], {
               type: 'text/markdown;charset=utf-8',
             });
             const url = URL.createObjectURL(blob);
-            const anchor = el('a', { href: url, download: (doc.title || '未命名文档') + '.md' });
+            const anchor = el('a', { href: url, download: (current.title || '未命名文档') + '.md' });
             document.body.append(anchor);
             anchor.click();
             anchor.remove();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
-            toast('已导出 ' + doc.title + '.md');
+            toast('已导出 ' + current.title + '.md');
           },
         },
         '导出 md',
       ),
       el('button', { class: 'btn danger', type: 'button', onclick: () => softDelete('doc', doc.id) }, '删除'),
     ),
-    state.contextOpen ? renderDocContext(doc) : null,
+    state.contextOpen ? renderDocContext(findDoc(doc.id) || doc) : null,
   ];
 }
 
