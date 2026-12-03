@@ -15,3 +15,5 @@ android/build/
 android/keystore/
 android/*.apk
 android/*.idsig
+backend/data/
+backend/.env

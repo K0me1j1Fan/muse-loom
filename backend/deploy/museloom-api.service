@@ -1,0 +1,20 @@
+[Unit]
+Description=MuseLoom private sync API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/MuseLoom/backend
+EnvironmentFile=-%h/MuseLoom/backend/.env
+ExecStart=/usr/local/bin/node %h/MuseLoom/backend/src/server.js
+Restart=always
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=%h/MuseLoom/backend/data
+
+[Install]
+WantedBy=default.target

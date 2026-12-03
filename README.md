@@ -13,6 +13,8 @@
 5. **`docs/ARCHITECTURE.md`** — 代码结构、数据模型、功能边界。
 6. **`docs/BACKEND_FEASIBILITY.md`** — 私人服务器、账号、云同步与远端访问方案。
 
+后端源码与部署说明见 `backend/README.md`；公网隧道尚未启用，等待域名和 Cloudflare Tunnel 令牌。
+
 ## 目录
 
 ```

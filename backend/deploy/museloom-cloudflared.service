@@ -1,0 +1,16 @@
+[Unit]
+Description=MuseLoom Cloudflare Tunnel
+After=network-online.target museloom-api.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=%h/.config/cloudflared/museloom.env
+ExecStart=%h/MuseLoom/bin/cloudflared --no-autoupdate tunnel run
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target
