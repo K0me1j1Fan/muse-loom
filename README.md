@@ -1,8 +1,8 @@
 # MuseLoom / 织灵 — 交接包
 
 整理时间：2026-12-03
-当前版本：**0.4.7（本地已打包，尚未同步 GitHub）**
-最新已发布版本：**0.4.3**
+当前版本：**0.4.7（GitHub 已发布）**
+最新已发布版本：**0.4.7**
 
 ## 先看这里
 
@@ -11,6 +11,7 @@
 3. **`docs/BUILD_AND_TEST.md`** — 各平台构建、测试命令；
 4. **`docs/DATA_AND_UPGRADE.md`** — 数据位置、升级保留、Android 签名问题；
 5. **`docs/ARCHITECTURE.md`** — 代码结构、数据模型、功能边界。
+6. **`docs/BACKEND_FEASIBILITY.md`** — 私人服务器、账号、云同步与远端访问方案。
 
 ## 目录
 
@@ -53,4 +54,4 @@ npm test
 - **0.4.3–0.4.7 使用同一 APK 签名**，可以覆盖升级并保留数据；
 - **更早的 0.3.x / 0.4.2 签名不同**，必须先导出 JSON 再卸载重装；
 - **不要重新生成 `app/android/keystore/debug.keystore`**，否则未来所有 Android 更新都会断签名；
-- GitHub 上最新 Release 仍是 v0.4.3，0.4.7 源码与产物在本地。
+- GitHub 上最新 Release 是 v0.4.7。
