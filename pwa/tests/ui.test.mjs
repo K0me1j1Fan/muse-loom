@@ -76,6 +76,11 @@ await page.getByRole('button', { name: /新文档/ }).click();
 await page.locator('#doc-title').fill('示例文档');
 await page.locator('#doc-body').fill('# 某日\n\n某人物走进某地点，某物品没有响。');
 assert((await page.locator('.book').count()) === 1, 'book spread rendered');
+assert(await page.locator('.mobile-cover').isVisible(), 'first mobile page keeps cover header');
+assert(!(await page.locator('.book-page.left').innerText()).includes('这一页还空着'), 'first page does not show empty left page');
+await page.locator('.book-page.right').waitFor();
+const mobilePageHeight = await page.locator('.book-page.right').evaluate((node) => node.getBoundingClientRect().height);
+assert(mobilePageHeight === 560, 'mobile pages keep a fixed height: ' + mobilePageHeight);
 await page.screenshot({ path: SHOTS + '01-editor.png' });
 
 // back and check list
@@ -434,11 +439,23 @@ await desktopPage.locator('#side-nav').getByRole('button', { name: '写作', exa
 await desktopPage.getByRole('button', { name: /新文档/ }).click();
 assert(await desktopPage.locator('.book-page.left').isVisible(), 'desktop book left page visible');
 assert(await desktopPage.locator('.book-page.right').isVisible(), 'desktop book right page visible');
+assert(await desktopPage.locator('.book-page.left .page-cover').isVisible(), 'desktop first page shows document cover');
 assert(await desktopPage.locator('.book-controls').isVisible(), 'desktop book pagination visible');
 assert((await desktopPage.locator('.book-controls').innerText()).includes('第 1 / 1 页'), 'desktop book pagination has real page counts: ' + (await desktopPage.locator('.book-controls').innerText()));
 await desktopPage.locator('#doc-title').fill('桌面双页');
 await desktopPage.locator('#doc-body').fill('左侧预览，右侧编辑。');
 assert((await desktopPage.locator('#doc-stats').innerText()).includes('10 字'), 'desktop editor saves character count: ' + (await desktopPage.locator('#doc-stats').innerText()));
+await desktopPage.screenshot({ path: SHOTS + '24-cover-first-page.png' });
+const desktopPageBox = await desktopPage.locator('.book-page.right').boundingBox();
+assert(desktopPageBox.height === 620, 'desktop pages keep a fixed height');
+await desktopPage.locator('#doc-body').fill('长文分页'.repeat(220));
+assert(/第 1 \/ ([2-9]|[1-9][0-9]) 页/.test(await desktopPage.locator('#book-page-total').innerText()), 'long page content updates page count');
+assert(!(await desktopPage.locator('#book-next').isDisabled()), 'next page enables after overflow pagination');
+await desktopPage.locator('#book-next').click();
+assert((await desktopPage.locator('.book-page-label').last().innerText()) === '第 2 页', 'next page opens second editable page');
+await desktopPage.locator('#book-prev').click();
+await desktopPage.waitForTimeout(100);
+assert((await desktopPage.locator('#book-page-total').innerText()).startsWith('第 1 /'), 'previous page returns to cover spread');
 await desktopPage.screenshot({ path: SHOTS + '19-desktop-editor.png' });
 assert(desktopErrors.length === 0, 'no desktop page errors: ' + desktopErrors.join(' | '));
 await desktopContext.close();
@@ -458,6 +475,38 @@ assert(await tabletPage.locator('#tabs').isVisible(), 'tablet bottom navigation 
 assert(!(await tabletPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), 'tablet has no horizontal overflow');
 await tabletPage.screenshot({ path: SHOTS + '20-tablet.png' });
 await tabletContext.close();
+
+// text import asks for naming, folder and indentation before creating a document
+const importContext = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 1,
+  serviceWorkers: 'block',
+  locale: 'zh-CN',
+});
+const importPage = await importContext.newPage();
+await importContext.addInitScript(() => localStorage.setItem('muse-loom/onboarding/v1', '1'));
+await importPage.goto(PAGE_URL, { waitUntil: 'networkidle' });
+await openRoom(importPage, '中央书厅');
+assert(await importPage.getByText('导入文档').isVisible(), 'import document action sits beside new document');
+await importPage.locator('#doc-import-file').setInputFiles({
+  name: '导入样例.txt',
+  mimeType: 'text/plain',
+  buffer: Buffer.from('# 标题\n\n第一段正文\n\n第二段正文', 'utf8'),
+});
+await importPage.locator('.import-sheet').waitFor();
+assert((await importPage.locator('#import-doc-title').inputValue()) === '导入样例', 'import uses filename as default document name');
+const importStorageBeforeCreate = await importPage.evaluate(() => localStorage.getItem('muse-loom/pwa/v1'));
+assert(importStorageBeforeCreate === null || JSON.parse(importStorageBeforeCreate).docs.length === 0, 'import does not create before confirmation');
+assert((await importPage.locator('.import-preview').innerText()).includes('第一段正文'), 'import preview shows parsed text');
+await importPage.locator('#import-auto-indent').check();
+await importPage.getByRole('button', { name: '创建文档' }).click();
+await importPage.waitForTimeout(150);
+assert((await importPage.locator('#doc-title').inputValue()) === '导入样例', 'imported document opens with chosen name');
+assert((await importPage.locator('#doc-body').inputValue()).startsWith('# 标题\n\n\u3000\u3000第一段正文'), 'auto indent affects ordinary paragraphs only');
+assert(await importPage.locator('.mobile-cover').isVisible(), 'mobile first page keeps cover header');
+assert(!(await importPage.locator('.book-page.left').isVisible()), 'mobile hides desktop cover page');
+await importPage.screenshot({ path: SHOTS + '23-import-document.png' });
+await importContext.close();
 
 // document recognition proposes editable entities before writing data
 const recognitionContext = await browser.newContext({

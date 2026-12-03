@@ -120,6 +120,8 @@ body {
 .page-head-copy { min-width: 0; }
 .page-head h1 { margin: 0; font-size: 25px; line-height: 1.25; letter-spacing: 0; }
 .page-head p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+.page-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+.page-actions .btn { white-space: nowrap; }
 .content-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .content-grid > .card,
 .content-grid > .list-item { margin-bottom: 0; }
@@ -483,6 +485,10 @@ label.field span { display: block; font-size: 12px; color: var(--muted); margin-
 .recognition-row .recognition-name, .recognition-row .recognition-type { min-height: 34px; margin: 0; padding: 5px 8px; }
 .recognition-confidence { align-self: center; white-space: nowrap; }
 .recognition-actions { margin-top: 12px; justify-content: flex-end; }
+.import-sheet { width: min(560px, 100%); }
+.checkbox-field { display: flex; align-items: center; gap: 9px; min-height: 42px; margin: 4px 0 10px; font-size: 13px; cursor: pointer; }
+.checkbox-field input { width: 18px; height: 18px; margin: 0; padding: 0; flex: 0 0 auto; }
+.import-preview { max-height: 140px; overflow: auto; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--layer-2); color: var(--muted); font-family: "Songti SC", "Noto Serif SC", serif; font-size: 13px; line-height: 1.8; white-space: pre-wrap; }
 @media (min-width: 680px) {
   .recognition-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -612,6 +618,7 @@ label.field span { display: block; font-size: 12px; color: var(--muted); margin-
   gap: 0;
   border: 1px solid var(--border);
   border-radius: 16px;
+  height: 620px;
   overflow: hidden;
   background: var(--layer);
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.12);
@@ -629,24 +636,40 @@ label.field span { display: block; font-size: 12px; color: var(--muted); margin-
   z-index: 2;
 }
 .book-page {
-  min-height: 58vh;
+  height: 620px;
+  min-height: 620px;
   padding: 22px 22px 26px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background:
     repeating-linear-gradient(0deg, transparent 0 27px, rgba(120, 88, 52, 0.06) 27px 28px),
     linear-gradient(180deg, var(--layer), var(--layer-2));
 }
 .book-page.left { border-right: 1px solid var(--border); }
+.book-page-label { flex: 0 0 auto; margin-bottom: 6px; color: var(--muted); font-size: 10px; text-align: right; letter-spacing: 0.04em; }
 .book-page-body { font-size: 15px; line-height: 1.9; }
 .book-page-body h1, .book-page-body h2 { font-size: 18px; }
 .book-page .editor-title { width: 100%; margin-bottom: 8px; }
-.book-page .editor-body { min-height: 44vh; border: 0; background: transparent; padding: 0; box-shadow: none; }
-.book-page .preview { min-height: 44vh; }
+.book-page .editor-body { flex: 1 1 auto; min-height: 0; height: auto; overflow-y: auto; border: 0; background: transparent; padding: 0; box-shadow: none; resize: none; }
+.book-page .preview { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.book-page-body { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.book-cover-page { justify-content: center; align-items: center; text-align: center; background: linear-gradient(160deg, var(--layer), color-mix(in srgb, var(--brand) 10%, var(--layer-2))); }
+.page-cover { width: min(82%, 360px); padding: 28px 20px; border: 1px solid var(--border); border-radius: 6px; background: color-mix(in srgb, var(--layer) 88%, transparent); }
+.page-cover h2 { margin: 16px 0; font-family: "Songti SC", "Noto Serif SC", serif; font-size: 30px; line-height: 1.35; overflow-wrap: anywhere; }
+.page-cover p { margin: 20px 0; color: var(--muted); font-size: 13px; }
+.cover-rule { width: 44px; height: 1px; margin: 0 auto; background: var(--brand); }
+.mobile-cover { display: none; }
 .book-controls { display: flex; justify-content: center; align-items: center; gap: 12px; padding: 4px 0 2px; }
 @media (max-width: 760px) {
   .book { grid-template-columns: 1fr; }
   .book::before { display: none; }
   .book-page.left { display: none; }
-  .book-page { min-height: 52vh; padding: 16px; }
+  .book { height: 560px; }
+  .book-page { height: 560px; min-height: 560px; padding: 16px; }
+  .mobile-cover { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px dashed var(--border); }
+  .mobile-cover b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: "Songti SC", "Noto Serif SC", serif; }
+  .book-page .editor-title { font-size: 18px; padding-bottom: 6px; }
 }
 
 
@@ -753,7 +776,6 @@ label.field span { display: block; font-size: 12px; color: var(--muted); margin-
 .side-status { margin: 12px 10px 0; color: var(--muted); font-size: 10px; }
 
 @media (max-width: 760px) {
-  .book-controls { display: none; }
   .page-head h1 { font-size: 23px; }
   .page-head .btn { white-space: nowrap; }
 }

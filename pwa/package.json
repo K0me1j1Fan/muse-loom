@@ -1,13 +1,13 @@
 {
   "name": "muse-loom-pwa",
-  "version": "0.4.7",
+  "version": "0.4.8",
   "private": true,
   "type": "module",
   "description": "织灵 MuseLoom 移动优先 PWA：本地优先的灵感、设定、关系与编年",
   "scripts": {
     "serve": "node scripts/serve.mjs . 4173",
     "serve:lan": "node scripts/serve.mjs . 4173 0.0.0.0",
-    "test:core": "node --test tests/core.test.mjs tests/graph.test.mjs",
+    "test:core": "node --test tests/core.test.mjs tests/graph.test.mjs tests/import-doc.test.mjs",
     "test:ui": "node tests/ui.test.mjs",
     "test:electron-history": "node tests/electron-history.test.mjs",
     "test:update": "node tests/update.test.mjs",
