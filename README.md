@@ -1,7 +1,7 @@
 # MuseLoom / 织灵 — 交接包
 
 整理时间：2026-12-03
-当前版本：**0.4.7（本地已打包，尚未同步 GitHub）**
+当前版本：**0.4.8（本地已测试，准备发布 GitHub）**
 最新已发布版本：**0.4.3**
 
 ## 先看这里
@@ -20,14 +20,14 @@ app/            应用源码（不含 node_modules / SDK / 构建缓存）
   android/      无 Gradle 的 WebView APK 工程 + 固定签名密钥
   electron/     Linux / Windows 桌面壳
 docs/           交接与架构文档
-releases/0.4.7/ 当前全平台构建产物 + 校验和
+releases/0.4.8/ 当前全平台构建产物 + 校验和
 archive/        旧版本索引（实际旧包在 GitHub Releases）
 tools/          GitHub API 上传脚本与说明
 ```
 
 ## 快速运行（Linux）
 
-本机当前仍是已安装的 0.4.3；0.4.7 构建产物位于 `releases/0.4.7/`：
+本机当前仍是已安装的 0.4.3；0.4.8 构建产物位于 `releases/0.4.8/`：
 
 ```bash
 muse-loom
@@ -50,7 +50,7 @@ npm test
 
 ## 重要提醒
 
-- **0.4.3–0.4.7 使用同一 APK 签名**，可以覆盖升级并保留数据；
+- **0.4.3–0.4.8 使用同一 APK 签名**，可以覆盖升级并保留数据；
 - **更早的 0.3.x / 0.4.2 签名不同**，必须先导出 JSON 再卸载重装；
 - **不要重新生成 `app/android/keystore/debug.keystore`**，否则未来所有 Android 更新都会断签名；
-- GitHub 上最新 Release 仍是 v0.4.3，0.4.7 源码与产物在本地。
+- GitHub 最新 Release 已发布 v0.4.7，0.4.8 正在发布。
