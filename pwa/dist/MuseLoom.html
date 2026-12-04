@@ -2496,7 +2496,7 @@ async function readImportedDocument(file) {
   };
 }
 
-export { MAX_IMPORT_BYTES };
+
 
 
 /* src/app.js */
@@ -2984,10 +2984,13 @@ function renderDocumentImport() {
 }
 
 function openRecognition(doc) {
-  const existing = new Set(alive(state.data.entities).flatMap((entity) => [entity.name].concat(entity.aliases || [])));
-  const proposals = inferEntitiesFromText(doc.body || '')
-    .filter((candidate) => !existing.has(candidate.name))
-    .map((candidate) => Object.assign({ selected: true }, candidate));
+  const existingEntities = alive(state.data.entities);
+  const proposals = inferEntitiesFromText(doc.body || '').map((candidate) => {
+    const existingEntity = existingEntities.find((entity) =>
+      [entity.name].concat(entity.aliases || []).some((name) => String(name).trim() === candidate.name),
+    ) || null;
+    return Object.assign({ selected: true, existingEntity }, candidate);
+  });
   state.recognitionDocId = doc.id;
   state.recognitionProposals = proposals;
   state.recognitionOpen = true;
@@ -3013,6 +3016,7 @@ function renderRecognitionSheet() {
   }
   const doc = findDoc(state.recognitionDocId);
   const selected = state.recognitionProposals.filter((proposal) => proposal.selected);
+  const existingCount = state.recognitionProposals.filter((proposal) => proposal.existingEntity).length;
   root.replaceChildren(
     el('div', { class: 'sheet-backdrop', onclick: closeRecognition },
       el('div', { class: 'sheet recognition-sheet', onclick: (event) => event.stopPropagation() },
@@ -3020,7 +3024,7 @@ function renderRecognitionSheet() {
           el('h2', { class: 'grow' }, '文档识别'),
           el('button', { class: 'btn ghost icon-btn', type: 'button', 'aria-label': '关闭', onclick: closeRecognition }, '×'),
         ),
-        el('p', { class: 'meta' }, (doc ? '来源：' + (doc.title || '未命名文档') + ' · ' : '') + '识别到 ' + state.recognitionProposals.length + ' 个候选；请核对名称和类型后再添加。'),
+        el('p', { class: 'meta' }, (doc ? '来源：' + (doc.title || '未命名文档') + ' · ' : '') + '识别到 ' + state.recognitionProposals.length + ' 个候选；' + (existingCount ? existingCount + ' 个已存在，只需确认对应，不会重复创建。' : '请核对名称和类型后再添加。')),
         state.recognitionProposals.length
           ? el('div', { class: 'recognition-list' },
               ...state.recognitionProposals.map((proposal, index) =>
@@ -3040,21 +3044,28 @@ function renderRecognitionSheet() {
                     class: 'recognition-name',
                     id: 'recognition-name-' + index,
                     value: proposal.name,
+                    readonly: proposal.existingEntity ? '' : null,
                     'aria-label': '实体名称',
                     oninput: (event) => { proposal.name = event.target.value; },
                   }),
                   el('select', {
                     class: 'recognition-type',
+                    disabled: proposal.existingEntity ? '' : null,
                     'aria-label': '实体类型',
                     onchange: (event) => { proposal.type = event.target.value; },
                   }, ...TYPE_KEYS.map((key) => el('option', {
                     value: key,
                     selected: proposal.type === key ? '' : null,
                   }, TYPES[key].label))),
-                  el('span', {
-                    class: 'badge-type recognition-confidence',
-                    title: proposal.confidence >= 0.9 ? '高可信' : proposal.confidence >= 0.8 ? '待核对' : '低可信',
-                  }, proposal.confidence >= 0.9 ? '高' : proposal.confidence >= 0.8 ? '待核' : '低'),
+                  proposal.existingEntity
+                    ? el('span', {
+                        class: 'badge-type recognition-existing',
+                        title: '对应已有实体：' + proposal.existingEntity.name,
+                      }, '已存在')
+                    : el('span', {
+                        class: 'badge-type recognition-confidence',
+                        title: proposal.confidence >= 0.9 ? '高可信' : proposal.confidence >= 0.8 ? '待核对' : '低可信',
+                      }, proposal.confidence >= 0.9 ? '高' : proposal.confidence >= 0.8 ? '待核' : '低'),
                 )),
             )
           : el('div', { class: 'empty' }, el('b', {}, '没有可新增的候选'), el('p', {}, '可能是正文较短，或候选已存在于设定中。')),
@@ -3066,8 +3077,11 @@ function renderRecognitionSheet() {
             type: 'button',
             disabled: selected.length ? null : '',
             onclick: () => {
-              const existing = new Set(alive(state.data.entities).flatMap((entity) => [entity.name].concat(entity.aliases || [])));
+              const currentEntities = alive(state.data.entities);
+              const confirmedExisting = selected.filter((proposal) => proposal.existingEntity && currentEntities.some((entity) => entity.id === proposal.existingEntity.id));
+              const existing = new Set(currentEntities.flatMap((entity) => [entity.name].concat(entity.aliases || [])));
               const chosen = selected
+                .filter((proposal) => !proposal.existingEntity)
                 .map((proposal) => Object.assign({}, proposal, { name: String(proposal.name || '').trim() }))
                 .filter((proposal) => proposal.name && !existing.has(proposal.name))
                 .filter((proposal) => {
@@ -3075,33 +3089,35 @@ function renderRecognitionSheet() {
                   existing.add(proposal.name);
                   return true;
                 });
-              if (!chosen.length) {
-                toast('请至少选择一个新实体');
+              if (!chosen.length && !confirmedExisting.length) {
+                toast('请至少确认一个实体');
                 return;
               }
-              mutate((data) => {
-                for (const proposal of chosen) {
-                  data.entities.push({
-                    id: uid('ent'),
-                    type: proposal.type,
-                    name: proposal.name,
-                    aliases: [],
-                    summary: doc ? '识别自《' + (doc.title || '未命名文档') + '》' : '',
-                    profile: {},
-                    attributes: {},
-                    scope: { level: 'world' },
-                    importance: 0.5,
-                    createdAt: nowIso(),
-                  });
-                }
-              });
+              if (chosen.length) {
+                mutate((data) => {
+                  for (const proposal of chosen) {
+                    data.entities.push({
+                      id: uid('ent'),
+                      type: proposal.type,
+                      name: proposal.name,
+                      aliases: [],
+                      summary: doc ? '识别自《' + (doc.title || '未命名文档') + '》' : '',
+                      profile: {},
+                      attributes: {},
+                      scope: { level: 'world' },
+                      importance: 0.5,
+                      createdAt: nowIso(),
+                    });
+                  }
+                });
+              }
               closeRecognition();
               state.route = 'codex';
               state.detail = null;
               render();
-              toast('已添加 ' + chosen.length + ' 个实体');
+              toast((chosen.length ? '已添加 ' + chosen.length + ' 个实体' : '') + (chosen.length && confirmedExisting.length ? '；' : '') + (confirmedExisting.length ? '已确认 ' + confirmedExisting.length + ' 个已有实体对应' : ''));
             },
-          }, '添加选中实体'),
+          }, selected.every((proposal) => proposal.existingEntity) ? '确认实体对应' : '确认并添加'),
         ),
       ),
     ),
@@ -4660,6 +4676,17 @@ async function checkForUpdates(manual) {
 function openUpdate() {
   if (!state.updateInfo || !state.updateInfo.url) return;
   const url = state.updateInfo.url;
+  const bridge = nativeFileBridge();
+  if (bridge && typeof bridge.openExternal === 'function') {
+    try {
+      bridge.openExternal(url);
+      toast('正在打开下载页面');
+      return;
+    } catch (error) {
+      toast('打开下载页面失败');
+      return;
+    }
+  }
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.target = '_blank';

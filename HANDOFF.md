@@ -35,7 +35,7 @@ PWA 是这三端共用的 Web 核心与开发预览，不再作为独立发布�
 - Android 签名密钥从临时 `build/` 固定到 `app/android/keystore/debug.keystore`；
 - 版本号保持 0.4.3，未再 bump。
 
-**接手第一件事**：核对 v0.4.3 Release 与 Pages 更新清单，并在真机验证 Android 升级路径。0.4.3 已发布，`version.json` 已指向 v0.4.3。
+**接手第一件事**：核对 v0.4.7 Release 与 Pages 更新清单，并在真机验证 Android 升级路径。
 
 ## 3. 关键风险
 

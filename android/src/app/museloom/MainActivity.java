@@ -73,6 +73,26 @@ public class MainActivity extends Activity {
                     showFallback("WebView 渲染进程退出");
                     return true;
                 }
+
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                    Uri uri = request.getUrl();
+                    if (uri != null && ("http".equals(uri.getScheme()) || "https".equals(uri.getScheme()))) {
+                        openExternalUrl(uri.toString());
+                        return true;
+                    }
+                    return false;
+                }
+
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                    Uri uri = Uri.parse(url);
+                    if ("http".equals(uri.getScheme()) || "https".equals(uri.getScheme())) {
+                        openExternalUrl(url);
+                        return true;
+                    }
+                    return false;
+                }
             });
             webView.setBackgroundColor(0xFF14161A);
             if (state != null) {
@@ -88,6 +108,18 @@ public class MainActivity extends Activity {
 
     private void toast(String message) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+    }
+
+    private void openExternalUrl(String url) {
+        try {
+            Uri uri = Uri.parse(url);
+            if (!"http".equals(uri.getScheme()) && !"https".equals(uri.getScheme())) {
+                throw new IllegalArgumentException("unsupported URL scheme");
+            }
+            startActivity(new Intent(Intent.ACTION_VIEW, uri));
+        } catch (Throwable error) {
+            toast("无法打开链接：" + error.getMessage());
+        }
     }
 
     private final class NativeFileBridge {
@@ -120,6 +152,17 @@ public class MainActivity extends Activity {
                     intent.addCategory(Intent.CATEGORY_OPENABLE);
                     intent.setType("application/json");
                     startActivityForResult(intent, REQUEST_IMPORT_JSON);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openExternal(String url) {
+            final String target = url == null ? "" : url;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    openExternalUrl(target);
                 }
             });
         }

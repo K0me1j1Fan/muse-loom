@@ -14,7 +14,8 @@ const FILES = ['src/core.js', 'src/graph.js', 'src/vault.js', 'src/lobby.js', 's
 function stripModule(source) {
   return source
     .replace(/import\s+[\s\S]*?from\s+['"][^'"]+['"];?/g, '')
-    .replace(/^export\s+(?=(?:async\s+)?function\b|const\b|let\b|var\b|class\b)/gm, '');
+    .replace(/^export\s+(?=(?:async\s+)?function\b|const\b|let\b|var\b|class\b)/gm, '')
+    .replace(/^export\s*\{[^}]*\};?/gm, '');
 }
 
 const parts = [];

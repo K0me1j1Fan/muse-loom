@@ -83,7 +83,7 @@ electron-packager ./electron MuseLoom --platform=win32 --arch=x64 \
   --electron-version=31.7.7 --out=../dist-electron --overwrite --app-version=0.4.8
 ```
 
-NSIS 脚本用 `makensis` 生成 `MuseLoom-Setup-0.4.8.exe`。安装器未签名，Windows SmartScreen 会提示。
+NSIS 脚本使用 `electron-app/installer.nsi` 生成 `MuseLoom-Setup-0.4.8.exe`。安装器会从卸载注册项自动识别旧安装目录并覆盖程序文件，保留 `%APPDATA%\MuseLoom` 数据；安装器未签名，Windows SmartScreen 会提示。
 
 ## 5. Android
 
