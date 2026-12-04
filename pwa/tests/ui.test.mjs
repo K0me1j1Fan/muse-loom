@@ -526,7 +526,21 @@ const recognitionContext = await browser.newContext({
   locale: 'zh-CN',
 });
 const recognitionPage = await recognitionContext.newPage();
-await recognitionContext.addInitScript(() => localStorage.setItem('muse-loom/onboarding/v1', '1'));
+await recognitionContext.addInitScript(() => {
+  localStorage.setItem('muse-loom/onboarding/v1', '1');
+  localStorage.setItem('muse-loom/pwa/v1', JSON.stringify({
+    schemaVersion: 1,
+    project: { name: '识别测试世界' },
+    timelines: [{ id: 'tl_main', name: '主线', isMain: true, eras: [] }],
+    folders: [],
+    docs: [],
+    entities: [{ id: 'ent_existing_tingyan', type: 'character', name: '庭砚', aliases: ['庭大哥'], summary: '', profile: {}, attributes: {}, scope: { level: 'world' } }],
+    relations: [],
+    relationKinds: {},
+    events: [],
+    snippets: [],
+  }));
+});
 await recognitionPage.goto(PAGE_URL, { waitUntil: 'networkidle' });
 await openRoom(recognitionPage, '中央书厅');
 await recognitionPage.getByRole('button', { name: /新文档/ }).click();
@@ -551,7 +565,14 @@ assert((await recognitionPage.locator('.recognition-sheet .icon-btn').evaluate((
 await recognitionPage.screenshot({ path: SHOTS + '22-recognition.png' });
 assert((await recognitionPage.locator('.recognition-row').count()) >= 3, 'recognition lists editable candidates');
 const beforeRecognitionEntities = await recognitionPage.evaluate(() => JSON.parse(localStorage.getItem('muse-loom/pwa/v1')).entities.length);
-assert(beforeRecognitionEntities === 0, 'recognition does not write before confirmation');
+assert(beforeRecognitionEntities === 1, 'recognition does not write before confirmation');
+const existingBadge = recognitionPage.locator('.recognition-existing');
+assert((await existingBadge.count()) === 1, 'existing entity badge is rendered');
+const existingProposal = existingBadge.locator('..');
+assert((await existingProposal.count()) === 1, 'existing entity candidate remains visible for confirmation');
+assert(await existingProposal.locator('.recognition-existing').isVisible(), 'existing candidate is marked as already present');
+assert(await existingProposal.locator('.recognition-name').getAttribute('readonly') !== null, 'existing candidate name is fixed to existing entity');
+assert(await existingProposal.locator('.recognition-type').isDisabled(), 'existing candidate type is fixed to existing entity');
 const firstProposal = recognitionPage.locator('.recognition-row').first();
 const recognitionRowBox = await firstProposal.boundingBox();
 const recognitionNameBox = await firstProposal.locator('.recognition-name').boundingBox();
@@ -560,11 +581,12 @@ assert(recognitionRowBox.height < 60, 'recognition rows are one-line and compact
 assert(Math.abs(recognitionNameBox.y - recognitionTypeBox.y) < 5, 'recognition name and type share a horizontal row');
 await firstProposal.locator('.recognition-name').fill('咎因之刃');
 await firstProposal.locator('.recognition-type').selectOption('place');
-await recognitionPage.getByRole('button', { name: '添加选中实体' }).click();
+await recognitionPage.getByRole('button', { name: '确认并添加' }).click();
 await recognitionPage.waitForTimeout(150);
 assert(await recognitionPage.getByText('咎因之刃').isVisible(), 'edited recognition candidate is saved');
 const recognizedData = JSON.parse(await recognitionPage.evaluate(() => localStorage.getItem('muse-loom/pwa/v1')));
 assert(recognizedData.entities.some((entity) => entity.name === '咎因之刃' && entity.type === 'place'), 'edited name and type persist');
+assert(recognizedData.entities.filter((entity) => entity.name === '庭砚').length === 1, 'confirming an existing entity does not create a duplicate');
 await recognitionContext.close();
 
 // Android native file bridge uses system file pickers instead of blob downloads.
@@ -573,6 +595,7 @@ const nativeContext = await browser.newContext({
   deviceScaleFactor: 1,
   serviceWorkers: 'block',
   locale: 'zh-CN',
+  userAgent: 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36',
 });
 await nativeContext.addInitScript(() => {
   localStorage.setItem('muse-loom/onboarding/v1', '1');
@@ -580,6 +603,7 @@ await nativeContext.addInitScript(() => {
     supportsFileTransfer: () => true,
     exportText: (text, filename) => { window.__NATIVE_EXPORT__ = { text, filename }; },
     importText: () => { window.__NATIVE_IMPORT_CALLED__ = true; },
+    openExternal: (url) => { window.__NATIVE_OPEN_EXTERNAL__ = url; },
   };
 });
 const nativePage = await nativeContext.newPage();
@@ -606,6 +630,16 @@ const nativePayload = {
 assert(await nativePage.evaluate((text) => window.__MUSE_LOOM_IMPORT__(text), JSON.stringify(nativePayload)), 'native import callback accepts backup');
 await openRoom(nativePage, '中央书厅');
 assert((await nativePage.getByText('系统文件恢复文档').count()) === 1, 'native backup restores project data');
+await nativeContext.route('**/version.json*', (route) => route.fulfill({
+  status: 200,
+  contentType: 'application/json',
+  body: JSON.stringify({ version: '9.9.9', notes: 'Android update', android: 'https://example.test/museloom.apk', page: 'https://example.test/' }),
+}));
+await openSettings(nativePage);
+await nativePage.getByRole('button', { name: '检查更新' }).click();
+await nativePage.locator('.update-box').waitFor();
+await nativePage.getByRole('button', { name: '下载更新' }).click();
+assert((await nativePage.evaluate(() => window.__NATIVE_OPEN_EXTERNAL__)) === 'https://example.test/museloom.apk', 'Android update opens APK URL through native bridge');
 await nativeContext.close();
 
 assert(errors.length === 0, 'no page errors, got: ' + errors.join(' | '));
