@@ -1,8 +1,14 @@
 {
-  "version": "0.4.8",
-  "notes": "写作页支持 TXT/DOCX 导入与自动缩进；双页编辑改为固定页框、第一页封面和按字号自动分页",
+  "version": "0.4.9",
+  "notes": "点击更新将下载并校验安装包；Linux deb 授权后自动覆盖，Windows 自动运行安装器，AppImage 自动替换重启",
   "page": "https://k0me1j1fan.github.io/muse-loom/",
-  "android": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.8/MuseLoom-android-0.4.8.apk",
-  "windows": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.8/MuseLoom-Setup-0.4.8.exe",
-  "linux": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.8/MuseLoom-0.4.8-x86_64.AppImage"
+  "android": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.9/MuseLoom-android-0.4.9.apk",
+  "androidSha256": "557aa9051ba4662ed79ca70229b1abda998d5a0fcacc235ba4e70f78be205557",
+  "windows": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.9/MuseLoom-Setup-0.4.9.exe",
+  "windowsSha256": "b5322372ad9d5a31c322c40ceb894a28ddd18eb8273c9e3cee40beb816f34a6f",
+  "linux": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.9/MuseLoom-0.4.9-x86_64.AppImage",
+  "linuxAppImage": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.9/MuseLoom-0.4.9-x86_64.AppImage",
+  "linuxAppImageSha256": "086007735c2311eb1b687c8776284cf9b96fc1c7d34c0742748da4985eb6c101",
+  "linuxDeb": "https://github.com/K0me1j1Fan/muse-loom/releases/download/v0.4.9/muse-loom_0.4.9_amd64.deb",
+  "linuxDebSha256": "ce5414649ead66c70a35723a7d72a4713c5f4b7b63be43a6908a258ce6c2536f"
 }

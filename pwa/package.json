@@ -1,6 +1,6 @@
 {
   "name": "muse-loom-pwa",
-  "version": "0.4.8",
+  "version": "0.4.9",
   "private": true,
   "type": "module",
   "description": "织灵 MuseLoom 移动优先 PWA：本地优先的灵感、设定、关系与编年",
@@ -17,7 +17,7 @@
     "test:theme": "node tests/theme.test.mjs",
     "test:standalone": "node tests/standalone.test.mjs",
     "test:pwa": "node --test tests/pwa.test.mjs",
-    "test:installer": "node --test tests/installer.test.mjs",
+    "test:installer": "node --test tests/installer.test.mjs tests/updater.test.mjs",
     "test:android": "node --test tests/android-shell.test.mjs",
     "test:install": "node tests/installability.test.mjs",
     "test:compat": "node tests/compat.test.mjs",

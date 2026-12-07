@@ -891,7 +891,7 @@ label.field span { display: block; font-size: 12px; color: var(--muted); margin-
       <header id="appbar">
         <div id="appbar-title">
           <span id="brand">织灵</span>
-          <span id="version" class="badge">v0.4.8-pwa</span>
+          <span id="version" class="badge">v0.4.9-pwa</span>
         </div>
         <div id="appbar-actions"></div>
       </header>
@@ -2509,7 +2509,7 @@ async function readImportedDocument(file) {
 const STORAGE_KEY = 'muse-loom/pwa/v1';
 let savedPositions = loadPositions(window.localStorage);
 let savedView = loadView(window.localStorage);
-const APP_VERSION = '0.4.8-pwa';
+const APP_VERSION = '0.4.9-pwa';
 let installPrompt = null;
 
 const THEME_KEY = 'muse-loom/pwa/theme';
@@ -2661,6 +2661,7 @@ const state = {
   installReady: false,
   cursor: null,
   updateInfo: null,
+  updateInstalling: false,
   onboarding: (() => { try { return localStorage.getItem(ONBOARDING_KEY) !== '1'; } catch (error) { return true; } })(),
   onboardStep: 0,
   accountOpen: false,
@@ -2790,6 +2791,11 @@ function nativeFileBridge() {
   }
 }
 
+function desktopUpdateBridge() {
+  const bridge = window.MuseLoomDesktop;
+  return bridge && typeof bridge.getUpdateContext === 'function' && typeof bridge.installUpdate === 'function' ? bridge : null;
+}
+
 function exportJsonData() {
   const text = exportAsJson(state.data);
   const filename = 'muse-loom-' + new Date().toISOString().slice(0, 10) + '.json';
@@ -2872,6 +2878,14 @@ function importJsonNative() {
 }
 
 window.__MUSE_LOOM_IMPORT__ = importJsonText;
+window.__MUSE_LOOM_UPDATE_STATUS__ = (status, message) => {
+  state.updateInstalling = status === 'downloading';
+  if (status === 'error' || status === 'permission' || status === 'installing') {
+    state.updateInstalling = false;
+    render();
+  }
+  if (message) toast(message);
+};
 
 function fileImportButton(id, label, onFile, className = 'btn', accept = 'application/json,.json') {
   return el(
@@ -4004,8 +4018,18 @@ function renderSettings() {
             el('b', {}, '发现新版本 v' + state.updateInfo.latest),
             state.updateInfo.notes ? el('p', { class: 'meta' }, state.updateInfo.notes) : null,
             el('div', { class: 'row' },
-              el('button', { class: 'btn primary', type: 'button', onclick: openUpdate }, '下载更新'),
-              el('button', { class: 'btn', type: 'button', onclick: () => { state.updateInfo = null; render(); } }, '稍后'),
+              el('button', {
+                class: 'btn primary',
+                type: 'button',
+                disabled: state.updateInstalling ? '' : null,
+                onclick: openUpdate,
+              }, state.updateInstalling ? '正在下载并安装…' : state.updateInfo.autoInstall ? '下载并安装更新' : '下载更新'),
+              el('button', {
+                class: 'btn',
+                type: 'button',
+                disabled: state.updateInstalling ? '' : null,
+                onclick: () => { state.updateInfo = null; render(); },
+              }, '稍后'),
             ),
           )
         : el('p', { class: 'meta' }, '更新不会清除本地数据；建议先导出 JSON 备份。'),
@@ -4640,12 +4664,33 @@ function compareVersions(a, b) {
   return 0;
 }
 
-function updateUrl(info) {
+function selectUpdate(info, desktopContext) {
+  if (desktopContext) {
+    if (desktopContext.platform === 'linux') {
+      if (desktopContext.installKind === 'appimage') {
+        return {
+          url: info.linuxAppImage || info.linux,
+          sha256: info.linuxAppImageSha256 || '',
+          kind: 'appimage',
+          autoInstall: true,
+        };
+      }
+      return {
+        url: info.linuxDeb || info.page,
+        sha256: info.linuxDebSha256 || '',
+        kind: 'deb',
+        autoInstall: true,
+      };
+    }
+    if (desktopContext.platform === 'win32') {
+      return { url: info.windows || info.page, sha256: info.windowsSha256 || '', kind: 'exe', autoInstall: true };
+    }
+  }
   const ua = navigator.userAgent;
-  if (/Android/i.test(ua)) return info.android || info.page;
-  if (/Windows/i.test(ua)) return info.windows || info.page;
-  if (/Linux/i.test(ua)) return info.linux || info.page;
-  return info.page;
+  if (/Android/i.test(ua)) return { url: info.android || info.page, sha256: info.androidSha256 || '', kind: 'apk', autoInstall: false };
+  if (/Windows/i.test(ua)) return { url: info.windows || info.page, sha256: info.windowsSha256 || '', kind: 'exe', autoInstall: false };
+  if (/Linux/i.test(ua)) return { url: info.linux || info.page, sha256: info.linuxSha256 || '', kind: 'appimage', autoInstall: false };
+  return { url: info.page, sha256: '', kind: 'page', autoInstall: false };
 }
 
 async function checkForUpdates(manual) {
@@ -4655,10 +4700,20 @@ async function checkForUpdates(manual) {
     const info = await response.json();
     if (!info || !info.version) throw new Error('清单缺少版本号');
     if (compareVersions(info.version, APP_VERSION) > 0) {
+      let desktopContext = null;
+      try {
+        if (desktopUpdateBridge()) desktopContext = await desktopUpdateBridge().getUpdateContext();
+      } catch (error) {
+        // Browser mode remains available when the desktop bridge is unavailable.
+      }
+      const selected = selectUpdate(info, desktopContext);
       state.updateInfo = {
         latest: info.version,
         notes: info.notes || '',
-        url: updateUrl(info),
+        url: selected.url,
+        sha256: selected.sha256,
+        kind: selected.kind,
+        autoInstall: selected.autoInstall,
         page: info.page || '',
       };
       render();
@@ -4673,9 +4728,41 @@ async function checkForUpdates(manual) {
   }
 }
 
-function openUpdate() {
+async function openUpdate() {
   if (!state.updateInfo || !state.updateInfo.url) return;
+  if (state.updateInstalling) return;
   const url = state.updateInfo.url;
+  const desktop = desktopUpdateBridge();
+  const androidInstall = /Android/i.test(navigator.userAgent) && nativeFileBridge() && typeof nativeFileBridge().installUpdate === 'function';
+  if ((desktop || androidInstall) && !/^[a-f0-9]{64}$/i.test(state.updateInfo.sha256 || '')) {
+    toast('更新清单缺少 SHA-256 校验值，已停止自动安装');
+    return;
+  }
+  if (desktop && state.updateInfo.autoInstall) {
+    state.updateInstalling = true;
+    render();
+    toast('正在下载并校验更新，请稍候…');
+    try {
+      const result = await desktop.installUpdate({
+        url,
+        sha256: state.updateInfo.sha256,
+        kind: state.updateInfo.kind,
+      });
+      if (!result || !result.ok) throw new Error(result && result.error ? result.error : '安装未启动');
+    } catch (error) {
+      state.updateInstalling = false;
+      render();
+      toast('更新失败：' + (error && error.message ? error.message : '未知错误'));
+    }
+    return;
+  }
+  if (androidInstall) {
+    state.updateInstalling = true;
+    render();
+    toast('开始下载 APK…');
+    nativeFileBridge().installUpdate(url, state.updateInfo.sha256 || '');
+    return;
+  }
   const bridge = nativeFileBridge();
   if (bridge && typeof bridge.openExternal === 'function') {
     try {

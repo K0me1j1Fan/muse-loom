@@ -6,6 +6,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -23,9 +24,15 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Locale;
 
 import org.json.JSONObject;
 
@@ -34,6 +41,7 @@ public class MainActivity extends Activity {
     private static final int REQUEST_EXPORT_JSON = 1001;
     private static final int REQUEST_IMPORT_JSON = 1002;
     private static final int MAX_IMPORT_BYTES = 32 * 1024 * 1024;
+    private static final long MAX_UPDATE_BYTES = 200L * 1024 * 1024;
     private WebView webView;
     private boolean triedRemote = false;
     private String pendingExport = null;
@@ -122,6 +130,94 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void notifyUpdateStatus(String status, String message) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (webView != null) {
+                    webView.evaluateJavascript(
+                        "window.__MUSE_LOOM_UPDATE_STATUS__ && window.__MUSE_LOOM_UPDATE_STATUS__("
+                            + JSONObject.quote(status) + "," + JSONObject.quote(message) + ");",
+                        null
+                    );
+                }
+                if (message != null && !message.isEmpty()) toast(message);
+            }
+        });
+    }
+
+    private void downloadAndInstallUpdate(final String targetUrl, final String expectedSha256) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                File target = new File(getCacheDir(), UpdateFileProvider.FILE_NAME);
+                try {
+                    URL url = new URL(targetUrl);
+                    if (!"https".equalsIgnoreCase(url.getProtocol()) || !"github.com".equalsIgnoreCase(url.getHost())
+                        || !url.getPath().startsWith("/K0me1j1Fan/muse-loom/releases/download/")) {
+                        throw new IllegalArgumentException("更新地址不在受信任的 GitHub Release 中");
+                    }
+                    if (expectedSha256 == null || !expectedSha256.matches("(?i)[a-f0-9]{64}")) {
+                        throw new IllegalArgumentException("更新清单缺少有效 SHA-256");
+                    }
+                    notifyUpdateStatus("downloading", "正在下载 APK…");
+                    HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+                    connection.setInstanceFollowRedirects(true);
+                    connection.setConnectTimeout(15000);
+                    connection.setReadTimeout(30000);
+                    connection.connect();
+                    if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
+                        throw new IllegalStateException("下载失败：HTTP " + connection.getResponseCode());
+                    }
+                    if (connection.getContentLengthLong() > MAX_UPDATE_BYTES) throw new IllegalStateException("更新包超过 200 MB");
+                    MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                    long total = 0;
+                    try (InputStream input = connection.getInputStream();
+                         FileOutputStream output = new FileOutputStream(target)) {
+                        byte[] buffer = new byte[8192];
+                        int count;
+                        while ((count = input.read(buffer)) != -1) {
+                            total += count;
+                            if (total > MAX_UPDATE_BYTES) throw new IllegalStateException("更新包超过 200 MB");
+                            digest.update(buffer, 0, count);
+                            output.write(buffer, 0, count);
+                        }
+                    }
+                    StringBuilder actual = new StringBuilder();
+                    for (byte value : digest.digest()) actual.append(String.format(Locale.US, "%02x", value));
+                    if (!actual.toString().equalsIgnoreCase(expectedSha256)) {
+                        throw new IllegalStateException("更新包校验失败，已停止安装");
+                    }
+                    if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                        Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()));
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                startActivity(settings);
+                            }
+                        });
+                        notifyUpdateStatus("permission", "请允许安装未知应用后再次点击更新");
+                        return;
+                    }
+                    Uri apkUri = Uri.parse("content://" + UpdateFileProvider.AUTHORITY + "/update.apk");
+                    Intent install = new Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(apkUri, "application/vnd.android.package-archive")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            startActivity(install);
+                        }
+                    });
+                    notifyUpdateStatus("installing", "校验完成，请在系统安装确认中继续");
+                } catch (Throwable error) {
+                    target.delete();
+                    notifyUpdateStatus("error", "更新失败：" + error.getMessage());
+                }
+            }
+        }, "MuseLoom-update-download").start();
+    }
+
     private final class NativeFileBridge {
         @JavascriptInterface
         public boolean supportsFileTransfer() {
@@ -165,6 +261,11 @@ public class MainActivity extends Activity {
                     openExternalUrl(target);
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void installUpdate(String url, String sha256) {
+            downloadAndInstallUpdate(url == null ? "" : url, sha256 == null ? "" : sha256);
         }
     }
 
