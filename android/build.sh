@@ -52,7 +52,7 @@ mkdir -p build/classes build/dex
   --target-sdk-version 34 \
   build/res.zip
 
-javac -source 8 -target 8 -bootclasspath "$PLATFORM" -d build/classes src/app/museloom/MainActivity.java
+javac -source 8 -target 8 -bootclasspath "$PLATFORM" -d build/classes src/app/museloom/*.java
 "$BT/d8" --lib "$PLATFORM" --min-api 23 --output build/dex build/classes/app/museloom/*.class
 
 cd build

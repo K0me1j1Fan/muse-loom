@@ -604,6 +604,7 @@ await nativeContext.addInitScript(() => {
     exportText: (text, filename) => { window.__NATIVE_EXPORT__ = { text, filename }; },
     importText: () => { window.__NATIVE_IMPORT_CALLED__ = true; },
     openExternal: (url) => { window.__NATIVE_OPEN_EXTERNAL__ = url; },
+    installUpdate: (url, sha256) => { window.__NATIVE_INSTALL_UPDATE__ = { url, sha256 }; },
   };
 });
 const nativePage = await nativeContext.newPage();
@@ -633,14 +634,53 @@ assert((await nativePage.getByText('系统文件恢复文档').count()) === 1, '
 await nativeContext.route('**/version.json*', (route) => route.fulfill({
   status: 200,
   contentType: 'application/json',
-  body: JSON.stringify({ version: '9.9.9', notes: 'Android update', android: 'https://example.test/museloom.apk', page: 'https://example.test/' }),
+  body: JSON.stringify({ version: '9.9.9', notes: 'Android update', android: 'https://example.test/museloom.apk', androidSha256: 'a'.repeat(64), page: 'https://example.test/' }),
 }));
 await openSettings(nativePage);
 await nativePage.getByRole('button', { name: '检查更新' }).click();
 await nativePage.locator('.update-box').waitFor();
 await nativePage.getByRole('button', { name: '下载更新' }).click();
-assert((await nativePage.evaluate(() => window.__NATIVE_OPEN_EXTERNAL__)) === 'https://example.test/museloom.apk', 'Android update opens APK URL through native bridge');
+const nativeInstall = await nativePage.evaluate(() => window.__NATIVE_INSTALL_UPDATE__);
+assert(nativeInstall && nativeInstall.url === 'https://example.test/museloom.apk', 'Android update delegates APK download to native bridge');
+assert(nativeInstall.sha256 === 'a'.repeat(64), 'Android update passes expected SHA-256');
 await nativeContext.close();
+
+// Desktop updater downloads through the Electron bridge and only gets a hashed request.
+const desktopUpdateContext = await browser.newContext({
+  viewport: { width: 1100, height: 760 },
+  serviceWorkers: 'block',
+  locale: 'zh-CN',
+});
+await desktopUpdateContext.addInitScript(() => {
+  localStorage.setItem('muse-loom/onboarding/v1', '1');
+  window.MuseLoomDesktop = {
+    getUpdateContext: async () => ({ platform: 'linux', installKind: 'deb', appImagePath: '' }),
+    installUpdate: async (request) => { window.__DESKTOP_INSTALL_UPDATE__ = request; return { ok: true }; },
+  };
+});
+const desktopUpdatePage = await desktopUpdateContext.newPage();
+await desktopUpdatePage.route('**/version.json*', (route) => route.fulfill({
+  status: 200,
+  contentType: 'application/json',
+  body: JSON.stringify({
+    version: '9.9.9',
+    notes: 'Desktop update',
+    linuxDeb: 'https://example.test/muse-loom.deb',
+    linuxDebSha256: 'b'.repeat(64),
+    page: 'https://example.test/',
+  }),
+}));
+await desktopUpdatePage.goto(PAGE_URL, { waitUntil: 'networkidle' });
+await openSettings(desktopUpdatePage);
+await desktopUpdatePage.getByRole('button', { name: '检查更新' }).click();
+await desktopUpdatePage.locator('.update-box').waitFor();
+assert(await desktopUpdatePage.getByRole('button', { name: '下载并安装更新' }).isVisible(), 'desktop shows auto-install label');
+await desktopUpdatePage.getByRole('button', { name: '下载并安装更新' }).click();
+await desktopUpdatePage.waitForTimeout(100);
+const desktopRequest = await desktopUpdatePage.evaluate(() => window.__DESKTOP_INSTALL_UPDATE__);
+assert(desktopRequest && desktopRequest.kind === 'deb', 'desktop selects deb installer for package install');
+assert(desktopRequest.sha256 === 'b'.repeat(64), 'desktop passes expected SHA-256');
+await desktopUpdateContext.close();
 
 assert(errors.length === 0, 'no page errors, got: ' + errors.join(' | '));
 const external = requests.filter((url) => !url.startsWith(PAGE_URL) && !url.startsWith('data:') && !url.startsWith('blob:'));

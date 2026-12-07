@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 const PLAYWRIGHT = process.env.PLAYWRIGHT_MODULE || '/home/k0me1j1fan/.npm-global/lib/node_modules/@playwright/cli/node_modules/playwright/index.mjs';
 const OLD_BIN = process.env.OLD_MUSE_LOOM_BIN || '/opt/muse-loom/MuseLoom';
-const NEW_BIN = process.env.NEW_MUSE_LOOM_BIN || new URL('../../releases/0.4.8/MuseLoom-linux-x64/MuseLoom', import.meta.url).pathname;
+const NEW_BIN = process.env.NEW_MUSE_LOOM_BIN || new URL('../../releases/0.4.9/MuseLoom-linux-x64/MuseLoom', import.meta.url).pathname;
 const VERSION = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version;
 const OLD_VERSION = process.env.OLD_MUSE_LOOM_VERSION || '0.4.3';
 const DEBUG_HISTORY = process.env.DEBUG_HISTORY === '1';

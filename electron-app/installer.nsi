@@ -2,7 +2,7 @@ Unicode true
 !include "MUI2.nsh"
 
 !ifndef APP_VERSION
-  !define APP_VERSION "0.4.8"
+  !define APP_VERSION "0.4.9"
 !endif
 !ifndef APP_SOURCE_DIR
   !define APP_SOURCE_DIR "..\..\releases\${APP_VERSION}\MuseLoom-win32-x64"
